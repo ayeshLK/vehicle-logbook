@@ -39,3 +39,9 @@ updates:
       interval: weekly
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # The project targets one Node LTS line, named in .nvmrc, engines, the Dockerfile and CI (currently 26). Dependabot may offer
+      # patches and minors within it; moving to a new major is a deliberate change made together with those, not a weekly bump
+      # (an odd-numbered major is never an LTS line).
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
