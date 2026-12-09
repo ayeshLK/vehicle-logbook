@@ -82,8 +82,9 @@ certificate. You get a password page first.
 - **One owner password.** It is never stored: it is checked with scrypt (deliberately slow) and compared in constant time.
 - **Sessions are signed cookies** (HttpOnly, SameSite=Strict, Secure over HTTPS, 14 days, renewed while you use it). Nothing is kept on
   the server, so a restart does **not** sign you out; the signing key lives in the data volume (`session.key`).
-- **Changing the password signs everyone out.** So does deleting `session.key`. Signing out in the browser clears that browser's cookie;
-  a copy of the cookie stays valid until it expires or one of those happens.
+- **Signing out ends the session in that browser only.** If a device is lost or you are unsure who is signed in, use
+  **Settings → Sign-in sessions → Sign out everywhere**. It asks for the password again, replaces the signing key, and every session
+  on every device ends at once. Changing the password or deleting `session.key` does the same.
 - **Wrong guesses are limited:** 5 per client and 50 overall in 15 minutes, then a wait (a restart clears the counters).
 - **The agent endpoint is separate.** `/mcp` stays behind its own token and is not affected; the health check stays open.
 - **The password can come from a secret file** instead: `LOGBOOK_PASSWORD_FILE=/run/secrets/logbook_password`.

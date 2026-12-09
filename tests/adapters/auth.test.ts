@@ -201,6 +201,43 @@ describe("the session cookie", () => {
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 
+  it("signing out everywhere ends every session on every device, including after a restart", async () => {
+    const { login, call, dataDir, clock } = await build();
+    const laptop = cookieOf(await login(PASSWORD));
+    const phone = cookieOf(await login(PASSWORD, { address: "10.0.0.9" }));
+    const post = (cookie: string, password: unknown) =>
+      call("/api/auth/logout-everywhere", { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify({ password }) });
+
+    const response = await post(laptop, PASSWORD);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect((await call("/api/secret", withCookie(laptop))).status).toBe(401);
+    expect((await call("/api/secret", withCookie(phone))).status).toBe(401);
+
+    const restarted = await build({ dataDir, clock });
+    expect((await restarted.call("/api/secret", withCookie(phone))).status).toBe(401);
+    const again = cookieOf(await restarted.login(PASSWORD));
+    expect((await restarted.call("/api/secret", withCookie(again))).status).toBe(200);
+    expect(statSync(join(dataDir, "session.key")).mode & 0o077).toBe(0);
+  });
+
+  it("signing out everywhere needs a session and the password, and wrong passwords count toward the limits", async () => {
+    const { login, call } = await build();
+    const cookie = cookieOf(await login(PASSWORD));
+    const post = (headers: Record<string, string>, password: unknown) =>
+      call("/api/auth/logout-everywhere", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify({ password }) });
+
+    expect((await post({}, PASSWORD)).status).toBe(401); // no session
+    expect(await (await post({ cookie }, "not the password")).json()).toMatchObject({ error: "wrong_password" });
+    expect((await post({ cookie }, 12345)).status).toBe(401);
+    expect((await call("/api/secret", withCookie(cookie))).status).toBe(200); // still signed in
+
+    for (let i = 0; i < 3; i++) await post({ cookie }, "nope");
+    const blocked = await post({ cookie }, PASSWORD);
+    expect(blocked.status).toBe(429);
+    expect((await call("/api/secret", withCookie(cookie))).status).toBe(200); // the right password was not even tried
+  });
+
   it("survives a restart (the key is in the data folder), but not a change of password", async () => {
     const first = await build();
     const cookie = cookieOf(await first.login(PASSWORD));

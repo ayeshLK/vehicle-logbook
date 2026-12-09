@@ -63,11 +63,12 @@ interface InputProps {
   list?: string;
   inputMode?: "numeric" | "decimal" | "text";
   autoComplete?: string;
+  autoFocus?: boolean;
   /** A unit shown inside the field, such as kWh or km. */
   suffix?: string | undefined;
 }
 
-export function Input({ label, value, onChange, type = "text", hint, error, required, placeholder, step, min, max, list, inputMode, autoComplete, suffix }: InputProps) {
+export function Input({ label, value, onChange, type = "text", hint, error, required, placeholder, step, min, max, list, inputMode, autoComplete, autoFocus, suffix }: InputProps) {
   return (
     <FieldShell label={label} hint={hint} error={error} required={required}>
       {({ id, describedBy, invalid }) => (
@@ -88,6 +89,7 @@ export function Input({ label, value, onChange, type = "text", hint, error, requ
             list={list}
             inputMode={inputMode}
             autoComplete={autoComplete ?? "off"}
+            autoFocus={autoFocus}
           />
           {suffix ? <span className="suffix" aria-hidden="true">{suffix}</span> : null}
         </div>

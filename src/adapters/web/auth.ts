@@ -20,7 +20,7 @@
 // - Failed attempts are limited per client and overall.
 // - The agent endpoint (/mcp) has its own token and is not behind this sign-in; the health check stays open.
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 
@@ -134,8 +134,16 @@ export function createAuth(options: AuthOptions): Auth {
   } catch {
     // Not every filesystem supports it; the key is still only readable through the data folder.
   }
-  const fileKey = Buffer.from(readFileSync(keyFile, "utf8").trim(), "hex");
-  const signingKey = createHmac("sha256", fileKey).update("session-v1\0").update(options.password).digest();
+  const deriveKey = (fileKey: Buffer) => createHmac("sha256", fileKey).update("session-v1\0").update(options.password).digest();
+  let signingKey = deriveKey(Buffer.from(readFileSync(keyFile, "utf8").trim(), "hex"));
+  /** Replaces the key on disk and in memory: every cookie issued so far stops verifying, on every device. */
+  const rotateKey = () => {
+    const fresh = randomBytes(32);
+    const tmp = `${keyFile}.new`;
+    writeFileSync(tmp, fresh.toString("hex"), { mode: 0o600 });
+    renameSync(tmp, keyFile);
+    signingKey = deriveKey(fresh);
+  };
 
   const sign = (payload: string) => b64(createHmac("sha256", signingKey).update(payload).digest());
   const issue = () => {
@@ -249,6 +257,28 @@ export function createAuth(options: AuthOptions): Auth {
   routes.post("/api/auth/logout", (c) => {
     setCookie(c, "", 0);
     return c.json({ signedOut: true });
+  });
+
+  // Ends every session on every device, this one included. Needs a valid session and the password again, so someone at an
+  // unlocked screen cannot use it; wrong passwords count against the same limits as the sign-in page.
+  routes.post("/api/auth/logout-everywhere", async (c) => {
+    if (secondsLeft(readCookie(c)) === null) return c.json({ error: "unauthenticated", message: "Sign in to continue." }, 401);
+    const key = clientKey(c);
+    const wait = blockedFor(key);
+    if (wait > 0) {
+      c.header("retry-after", String(wait));
+      return c.json({ error: "too_many_attempts", message: `Too many wrong passwords. Try again in ${Math.ceil(wait / 60)} minute${wait > 90 ? "s" : ""}.` }, 429);
+    }
+    const body = (await c.req.json().catch(() => ({}))) as { password?: unknown };
+    if (typeof body.password !== "string" || !passwordMatches(body.password)) {
+      bucket(key).count++;
+      bucket("*").count++;
+      return c.json({ error: "wrong_password", message: "That password is not right." }, 401);
+    }
+    failures.delete(key);
+    rotateKey();
+    setCookie(c, "", 0);
+    return c.json({ signedOutEverywhere: true });
   });
 
   routes.get("/api/auth/status", (c) => c.json({ enabled: true, authenticated: secondsLeft(readCookie(c)) !== null }));
