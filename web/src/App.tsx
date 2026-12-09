@@ -98,6 +98,16 @@ export function App() {
   const [vehicles, setVehicles] = useState<Vehicle[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(() => localStorage.getItem("vehicleId"));
   const [error, setError] = useState<string | null>(null);
+  const [signInOn, setSignInOn] = useState(false);
+
+  useEffect(() => {
+    get<{ enabled: boolean }>("/auth/status").then((s) => setSignInOn(s.enabled)).catch(() => undefined);
+  }, []);
+
+  async function signOut() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    window.location.assign("/login");
+  }
 
   const load = useCallback(async () => {
     try {
@@ -202,6 +212,7 @@ export function App() {
           <a className="small" href="#/data">Data</a>
           <a className="small" href="#/agent">Agent</a>
           <a className="small" href="#/settings">Settings</a>
+          {signInOn ? <button type="button" className="link small" onClick={() => void signOut()}>Sign out</button> : null}
           </div>
         </div>
       </header>

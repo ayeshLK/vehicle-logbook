@@ -19,6 +19,17 @@ import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles.css";
 
+// A lost or expired session sends the person to the sign-in page, whichever part of the screens noticed first.
+const nativeFetch = window.fetch.bind(window);
+window.fetch = async (input, init) => {
+  const response = await nativeFetch(input, init);
+  const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+  if (response.status === 401 && url.startsWith("/api") && !url.startsWith("/api/auth")) {
+    window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`);
+  }
+  return response;
+};
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
