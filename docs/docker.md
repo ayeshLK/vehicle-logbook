@@ -250,6 +250,6 @@ the token is created on the **Agent** screen and kept in the data volume.
 
 ## What the images contain
 
-The logbook image: Node 22, the compiled server and the built web screens, the `logbook` command, and the licence files
+The logbook image: Node 26, the compiled server and the built web screens, the `logbook` command, and the licence files
 (`LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md`). No compiler, no tests. Caddy is the official `caddy:2-alpine` image, unmodified.
 Releases publish the logbook image for both Intel/AMD and ARM.

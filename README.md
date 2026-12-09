@@ -20,7 +20,7 @@ It works on a laptop and in a phone browser, in light or dark.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 22 or newer.
+You need [Node.js](https://nodejs.org) 26 or newer (the current LTS line).
 
 ```
 npm install
