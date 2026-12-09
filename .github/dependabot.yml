@@ -39,3 +39,8 @@ updates:
       interval: weekly
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # The project targets the Node 22 LTS line (.nvmrc, engines, CI). Stay on 22 for patches and minors; moving to a new
+      # LTS major is a deliberate change made together with .nvmrc, engines and the CI setup, not a weekly bump.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
