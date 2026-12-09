@@ -1,0 +1,20 @@
+# Keep the build context small and keep anyone's records out of an image.
+.git
+node_modules
+dist
+web/dist
+data
+demo-data
+tests
+docs
+openspec
+*.log
+.env
+.env.*
+.claude
+.idea
+.vscode
+.DS_Store
+*.db
+*.db-shm
+*.db-wal

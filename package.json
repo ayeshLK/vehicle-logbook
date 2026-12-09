@@ -9,7 +9,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -25,7 +25,8 @@
     "sensitivity": "tsx scripts/sensitivity.mts",
     "notices": "tsx scripts/third-party-notices.mts",
     "license:headers": "tsx scripts/license-headers.mts",
-    "license:check": "tsx scripts/license-headers.mts --check"
+    "license:check": "tsx scripts/license-headers.mts --check",
+    "start:prod": "node dist/src/main.js"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

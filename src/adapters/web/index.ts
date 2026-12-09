@@ -80,6 +80,19 @@ export function createWebApp(app: App): Hono {
     return c.json({ error: "internal", message: "Something went wrong on the server." }, 500);
   });
 
+  // ---- health ---------------------------------------------------------------------------------
+
+  /** For container health checks and monitors: reads the database once, and says nothing about the data. */
+  api.get("/health", async (c) => {
+    try {
+      await app.settings.getAll();
+      return c.json({ status: "ok" });
+    } catch (error) {
+      console.error("Health check failed:", error);
+      return c.json({ status: "unavailable" }, 503);
+    }
+  });
+
   // ---- vehicles -----------------------------------------------------------------------------
 
   api.get("/vehicles", async (c) => c.json(await app.vehicles.list()));

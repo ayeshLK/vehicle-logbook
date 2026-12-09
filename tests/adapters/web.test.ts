@@ -596,3 +596,11 @@ describe("charges from battery levels over HTTP", () => {
     expect(refused.json!["issues"][0]).toMatchObject({ field: "batteryEnergyKwh", message: expect.stringMatching(/rated capacity/) });
   });
 });
+
+describe("health over HTTP", () => {
+  it("answers ok after reading the database, and says nothing about the data", async () => {
+    const { web } = await setup();
+    const response = await call(web, "GET", "/api/health");
+    expect(response).toEqual({ status: 200, json: { status: "ok" } });
+  });
+});

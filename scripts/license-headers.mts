@@ -17,7 +17,7 @@
 //   npm run license:headers          adds the header to any source file that lacks it (safe to re-run)
 //   npm run license:check            lists files without it and exits with an error (also enforced by a test)
 import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
-import { extname, join, relative, resolve } from "node:path";
+import { basename, extname, join, relative, resolve } from "node:path";
 
 export const COPYRIGHT = "Copyright 2026 Ayesh Almeida";
 
@@ -46,6 +46,10 @@ export function headerFor(extension: string): string | null {
       return `${LINES.map((l) => (l === "" ? "//" : `// ${l}`)).join("\n")}\n`;
     case ".css":
       return `/*\n${LINES.map((l) => (l === "" ? " *" : ` * ${l}`)).join("\n")}\n */\n`;
+    case ".yml":
+    case ".yaml":
+    case ".dockerfile":
+      return `${LINES.map((l) => (l === "" ? "#" : `# ${l}`)).join("\n")}\n`;
     case ".html":
       return `<!--\n${LINES.map((l) => (l === "" ? "" : `  ${l}`)).join("\n")}\n-->\n`;
     default:
@@ -55,7 +59,10 @@ export function headerFor(extension: string): string | null {
 
 const SKIP = new Set(["node_modules", "dist", "data", "demo-data", ".git"]);
 const ROOTS = ["src", "web", "tests", "scripts"];
-const ROOT_FILES = ["vitest.config.ts"];
+const ROOT_FILES = ["vitest.config.ts", "Dockerfile", "docker-compose.yml", "docker/Caddyfile", "docker/Caddyfile.domain"];
+
+/** The comment style is chosen by extension; a Dockerfile has none, so it is recognised by name. */
+export const kindOf = (path: string): string => (basename(path) === "Dockerfile" || basename(path).startsWith("Caddyfile") ? ".dockerfile" : extname(path));
 
 export function sourceFiles(base: string): string[] {
   const out: string[] = [];
@@ -64,7 +71,7 @@ export function sourceFiles(base: string): string[] {
       if (SKIP.has(name)) continue;
       const path = join(dir, name);
       if (statSync(path).isDirectory()) walk(path);
-      else if (headerFor(extname(name)) !== null) out.push(path);
+      else if (headerFor(kindOf(path)) !== null) out.push(path);
     }
   };
   for (const root of ROOTS) walk(join(base, root));
@@ -81,7 +88,9 @@ export function withHeader(text: string, extension: string): string {
     const doctype = text.match(/^\s*<!doctype[^>]*>\s*\n?/i);
     return doctype ? `${doctype[0].trimEnd()}\n${header}${text.slice(doctype[0].length)}` : `${header}\n${text}`;
   }
-  const shebang = text.startsWith("#!") ? `${text.split("\n", 1)[0]}\n` : "";
+  // A first line that has to stay first (a shebang, or a Dockerfile parser directive) keeps its place.
+  const firstLine = text.split("\n", 1)[0] ?? "";
+  const shebang = firstLine.startsWith("#!") || /^#\s*syntax\s*=/i.test(firstLine) ? `${firstLine}\n` : "";
   return `${shebang}${header}\n${text.slice(shebang.length)}`;
 }
 
@@ -96,7 +105,7 @@ if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.
     }
     console.log(`All ${sourceFiles(base).length} source files have the licence header.`);
   } else {
-    for (const file of missing) writeFileSync(file, withHeader(readFileSync(file, "utf8"), extname(file)));
+    for (const file of missing) writeFileSync(file, withHeader(readFileSync(file, "utf8"), kindOf(file)));
     console.log(`Added the licence header to ${missing.length} file(s); ${sourceFiles(base).length - missing.length} already had it.`);
   }
 }
