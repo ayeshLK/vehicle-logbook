@@ -15,7 +15,7 @@
 
 
 # ---- build: compile the server and build the web screens ------------------------------------------------------------------
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 
 # Only needed if the SQLite library has no prebuilt binary for this platform; they stay out of the final image.
@@ -34,7 +34,7 @@ RUN npm run build && npm run build:web \
  && npm prune --omit=dev
 
 # ---- runtime: plain Node, no compiler, not root ----------------------------------------------------------------------------
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 
 LABEL org.opencontainers.image.title="Vehicle Logbook" \
       org.opencontainers.image.description="A personal logbook for an electric vehicle: charges, services, what is due and how the battery is trending." \

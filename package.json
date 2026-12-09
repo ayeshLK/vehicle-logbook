@@ -6,7 +6,7 @@
   "description": "Self-hosted EV lifecycle logbook with trend charts and an agent (MCP) interface",
   "type": "module",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

@@ -6,7 +6,7 @@ Decided for change `ev-logbook-first-slice` (task 1.1). Any item can be revised 
 
 | Concern | Choice | Why |
 | --- | --- | --- |
-| Language | TypeScript (strict), Node 22 LTS | One language across the web UI, server and MCP interface; the most mature MCP SDK |
+| Language | TypeScript (strict), Node 26 LTS | One language across the web UI, server and MCP interface; the most mature MCP SDK |
 | Application layer | Plain TypeScript modules, no framework | Core rules stay independent of the web and MCP adapters (design: adapters share one application layer) |
 | Database | SQLite (WAL, busy timeout, foreign keys on, STRICT tables) via `better-sqlite3` | Single owner, tiny volume, one file to back up (design decisions 1 and 2) |
 | Data access | Kysely (typed query builder) behind async repository functions | Same queries run on SQLite and Postgres dialects; migrations built in |
