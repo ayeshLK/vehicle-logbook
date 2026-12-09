@@ -1,0 +1,104 @@
+// Copyright 2026 Ayesh Almeida
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+import { existsSync, mkdirSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { serve } from "@hono/node-server";
+import { serveStatic } from "@hono/node-server/serve-static";
+import { Hono } from "hono";
+import { createApp } from "./app.js";
+import { createMcpHandler } from "./adapters/mcp/index.js";
+import { createWebApp } from "./adapters/web/index.js";
+import { applyPendingRestore, readBackupStatus, runScheduledBackup } from "./data/index.js";
+import { isLocalRequest } from "./local-guard.js";
+
+/**
+ * Starts the application: the database and attachments under DATA_DIR, the HTTP endpoints, and the
+ * built web UI. It listens on this computer only (127.0.0.1) because there is no sign-in yet.
+ */
+async function main(): Promise<void> {
+  const dataDir = resolve(process.env["DATA_DIR"] ?? "data");
+  const port = Number(process.env["PORT"] ?? 3000);
+  const host = process.env["HOST"] ?? "127.0.0.1";
+  const webDir = resolve(process.env["WEB_DIR"] ?? "web/dist");
+
+  mkdirSync(dataDir, { recursive: true });
+
+  // A restore asked for on the Agent/Data screen is carried out now, before the database is opened.
+  const restore = await applyPendingRestore(dataDir, () => new Date().toISOString());
+  if (restore.applied) console.log("A restore from a backup was applied. The previous state was saved under the safety folder.");
+  if (restore.error) console.error(`A requested restore could not be carried out and the data was left as it was: ${restore.error}`);
+
+  const backupsDir = resolve(process.env["BACKUP_DIR"] ?? join(dataDir, "backups"));
+  const app = await createApp({ filename: resolve(dataDir, "vehicle.db"), backupsDir });
+
+  const server = new Hono();
+  // The app has no sign-in, so it must only answer requests that really come from this computer's own address.
+  // This stops a web page in your browser from reaching it through a hostile hostname (DNS rebinding).
+  server.use("*", async (c, next) => {
+    if (!isLocalRequest(c.req.header("host"), c.req.header("origin"))) return c.json({ error: "forbidden", message: "This app only answers requests from this computer." }, 403);
+    await next();
+  });
+  server.all("/mcp", (c) => createMcpHandler(app)(c.req.raw));
+  server.route("/", createWebApp(app));
+
+  if (existsSync(webDir)) {
+    server.use("/*", serveStatic({ root: webDir.startsWith(process.cwd()) ? webDir.slice(process.cwd().length + 1) : webDir }));
+    // Any other path is a screen of the single-page app.
+    server.get("*", serveStatic({ path: `${webDir.startsWith(process.cwd()) ? webDir.slice(process.cwd().length + 1) : webDir}/index.html` }));
+  } else {
+    server.get("/", (c) =>
+      c.text("The web UI has not been built yet. Run `npm run build:web`, or `npm run dev:web` while developing.", 503),
+    );
+  }
+
+  const listener = serve({ fetch: server.fetch, port, hostname: host }, (info) => {
+    console.log(`Vehicle logbook running at http://${info.address}:${info.port}`);
+    console.log(`Data is kept in ${dataDir}`);
+  });
+
+  // Automatic backups: every BACKUP_EVERY_HOURS (default 24; 0 turns them off), keeping the newest BACKUP_KEEP (default 7).
+  // Each is verified by restoring it to a temporary place; a failure is recorded where the Data screen shows it.
+  const everyHours = Number(process.env["BACKUP_EVERY_HOURS"] ?? 24);
+  const keep = Math.max(1, Number(process.env["BACKUP_KEEP"] ?? 7));
+  let backupTimer: NodeJS.Timeout | undefined;
+  if (everyHours > 0) {
+    const source = { databaseFile: resolve(dataDir, "vehicle.db"), attachmentsDir: join(dataDir, "attachments") };
+    const due = async () => {
+      const last = (await readBackupStatus(backupsDir)).lastRunAt;
+      if (last && Date.now() - new Date(last).getTime() < everyHours * 3_600_000) return;
+      const status = await runScheduledBackup(source, backupsDir, keep, () => new Date().toISOString());
+      console.log(status.lastOk ? `Backup made: ${status.lastBackup}` : `Backup FAILED: ${status.lastError}`);
+    };
+    // Check shortly after start and then every ten minutes, so a computer that was asleep catches up.
+    setTimeout(() => void due().catch(console.error), 5_000).unref();
+    backupTimer = setInterval(() => void due().catch(console.error), 600_000);
+    backupTimer.unref();
+    console.log(`Automatic backups: every ${everyHours} hour(s), keeping ${keep}, in ${backupsDir}`);
+  }
+
+  const shutdown = async () => {
+    if (backupTimer) clearInterval(backupTimer);
+    listener.close();
+    await app.close();
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}
+
+main().catch((error: unknown) => {
+  console.error(error);
+  process.exit(1);
+});

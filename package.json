@@ -1,0 +1,55 @@
+{
+  "name": "vehicle-lifecycle-mng",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "private": true,
+  "description": "Self-hosted EV lifecycle logbook with trend charts and an agent (MCP) interface",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "dev:web": "vite --config web/vite.config.ts",
+    "build:web": "vite build --config web/vite.config.ts",
+    "typecheck:web": "tsc -p web/tsconfig.json --noEmit",
+    "serve": "tsx src/main.ts",
+    "start": "npm run build:web && tsx src/main.ts",
+    "seed:demo": "tsx scripts/seed-demo.mts",
+    "demo": "npm run build:web && DATA_DIR=./demo-data tsx src/main.ts",
+    "smoke:agent": "tsx scripts/agent-smoke.mts",
+    "logbook": "tsx scripts/logbook.mts",
+    "sensitivity": "tsx scripts/sensitivity.mts",
+    "notices": "tsx scripts/third-party-notices.mts",
+    "license:headers": "tsx scripts/license-headers.mts",
+    "license:check": "tsx scripts/license-headers.mts --check"
+  },
+  "dependencies": {
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@hono/node-server": "^2.1.11",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "better-sqlite3": "^13.2.0",
+    "fflate": "^0.8.4",
+    "hono": "^5.0.0",
+    "kysely": "^0.29.9",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "uplot": "^1.6.32",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}
