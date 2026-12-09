@@ -6,7 +6,7 @@
 
 - **Build and test:** type checks (server and screens), the server and screen builds, the licence-header check and the whole test suite, on
   the Node version in `.nvmrc`.
-- **Container image:** starts the real stack with `docker compose up --wait` (the logbook and Caddy), checks the health endpoint over HTTP
+- **Container image:** starts the real stack from `docker-compose-dev.yml` (built from the change) with `docker compose up --wait` (the logbook and Caddy), checks the health endpoint over HTTP
   and HTTPS, and checks the logbook runs as a non-root user. On pushes to `main` it also builds the image for Intel/AMD and ARM, so an ARM
   build problem shows up before a release needs it.
 - **Pull request title:** must follow the commit style below.
@@ -35,10 +35,17 @@ Merge pull requests by **squash**, so the pull request title (checked by CI) is 
 1. It keeps **one release pull request** open. It holds the next version number (in `package.json` and `package-lock.json`) and the changelog
    (`CHANGELOG.md`), worked out from the commits since the last release. Read it, edit the changelog text if you like, then merge it when
    you want to release.
-2. Merging it creates the tag (`v0.2.0`) and the GitHub release with the notes.
+   It also updates the release version named in `docker-compose.yml` (the line marked `x-release-please-version`), so the file users
+   download always names the newest release.
+2. Merging it creates the tag (`vehicle-logbook-v0.2.0`) and the GitHub release with the notes.
 3. The same workflow then builds the image for **Intel/AMD and ARM** and publishes it to the GitHub Container Registry as
    `ghcr.io/<owner>/vehicle-logbook` with the tags `0.2.0`, `0.2` (and `1` once past 1.0, since `0` would mean "any 0.x") and `latest`, with a software bill of materials and
    build provenance attached.
+
+4. Finally it **checks the published image**: pulls it (not a rebuild), confirms the version tags list both platforms, starts it through
+   `docker-compose.yml` from the release's own tag on a Linux/Intel runner, and checks it answers over HTTP and HTTPS, runs as a non-root
+   user and passes the integrity check. If this fails, the image is already public; fix forward with a new release, or take the version
+   down from the package page.
 
 Nothing is published until you merge the release pull request.
 
@@ -82,8 +89,14 @@ gh repo create vehicle-logbook --public --source=. --remote=origin --push
 Their titles start with `chore(deps)`, so they do not trigger a release by themselves. Every action in the workflows is pinned to a full
 commit hash (with the version in a comment) so a moved tag cannot change what runs; Dependabot updates them.
 
+## The two compose files
+
+`docker-compose.yml` is what users run (the release image, pinned). `docker-compose-dev.yml` builds from source and is what CI uses to test a
+change. They are meant to differ only in the logbook's `image`/`build` lines, and CI checks exactly that, so change both together.
+
 ## Not verified yet
 
-The workflows are linted and the steps they run were run locally (the build, the tests, the compose start and checks), but the workflows
+The release job that bumps the version in `docker-compose.yml` and the post-publish check have never run (they run for the first time with
+the next release). The workflows are linted and the steps they run were run locally (the build, the tests, the compose start and checks), but the workflows
 themselves have not run on GitHub, and neither has release-please, because the repository was not on GitHub when they were written. Expect
 to fix small things on the first run.

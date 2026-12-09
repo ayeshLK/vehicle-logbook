@@ -3,11 +3,24 @@
 `docker compose up` starts two containers: the logbook itself (plain Node, running as an ordinary user) and **Caddy**, which puts
 **HTTPS** in front of it. Your records live in Docker volumes, so containers can be replaced at any time without touching them.
 
+There are two compose files, and they differ only in where the logbook image comes from:
+
+| File | For | The logbook image |
+| --- | --- | --- |
+| `docker-compose.yml` | **Running it** | Pulled from the registry, pinned to a release |
+| `docker-compose-dev.yml` | Working on the code | Built from this source tree |
+
 ## Start it
 
+You need Docker with Compose 2.23 or newer. `docker-compose.yml` is the only file you need (the Caddy configuration is inside it):
+
 ```
-docker compose up -d --build
+curl -fsSLO https://raw.githubusercontent.com/ayeshLK/vehicle-logbook/main/docker-compose.yml
+docker compose up -d
 ```
+
+(Or download the file from the repository page and run the second command beside it.) It pulls the image for your machine's processor,
+Intel/AMD or ARM, automatically.
 
 Give it a few seconds, then open one of:
 
@@ -95,10 +108,10 @@ certificate. You get a password page first.
 ### A real domain name
 
 If you own a domain pointing at this machine, Caddy can get a publicly trusted certificate (Let's Encrypt), so no device needs to
-trust anything. Use the other Caddy file:
+trust anything. Download `docker/docker-compose.domain.yml` and `docker/Caddyfile.domain` from the repository (keep them in a `docker`
+folder beside `docker-compose.yml`), put this in `.env`:
 
 ```
-LOGBOOK_CADDYFILE=./docker/Caddyfile.domain
 LOGBOOK_HOSTS=logbook.example.com
 LOGBOOK_ACME_EMAIL=you@example.com
 LOGBOOK_PASSWORD=...
@@ -106,7 +119,14 @@ LOGBOOK_BIND=0.0.0.0
 LOGBOOK_HTTPS_PORT=443
 ```
 
-The logbook is then on the internet, so the password matters: make it long. See `docker/Caddyfile.domain`.
+and start it with the extra file layered on top:
+
+```
+docker compose -f docker-compose.yml -f docker/docker-compose.domain.yml up -d
+```
+
+The logbook is then on the internet, so the password matters: make it long. The domain setup has not been run against Let's Encrypt
+by me (its configuration is checked, but I had no real domain to try).
 
 ### Tailscale instead
 
@@ -116,29 +136,31 @@ feature to publish `http://127.0.0.1:3000` over HTTPS on your tailnet (its comma
 follow [Tailscale's documentation](https://tailscale.com/kb/1242/tailscale-serve) for your version; I have not tested this route).
 Tailscale does the encryption and the access control, so a password is optional on that route, though setting one is harmless.
 
-## Using a published image instead of building
+## Which version runs
 
-Each release publishes a ready-made image for Intel/AMD and ARM (Raspberry Pi, Apple silicon) to the GitHub Container Registry, so you
-do not have to build it. In your `.env` (or the shell), name the version:
-
-```
-LOGBOOK_IMAGE=ghcr.io/ayeshlk/vehicle-logbook:0.1.0
-```
-
-then fetch and start it without building:
+Each release publishes an image for Intel/AMD and ARM (Raspberry Pi, Apple silicon) to the GitHub Container Registry as
+`ghcr.io/ayeshlk/vehicle-logbook`. `docker-compose.yml` names one exact release, and every release updates that line, so the file you
+download always matches a version that was tested. To run a different one, set it in `.env` or the shell:
 
 ```
-docker compose pull logbook
-docker compose up -d --no-build
+LOGBOOK_VERSION=0.1.0
 ```
 
-Upgrading is the same with the new version number (take a backup first, as under *Upgrading*). Use a specific version rather than
-`latest`, so an upgrade only happens when you choose it. You still need `docker-compose.yml` and the `docker/` folder from this project;
-only the image comes from the registry.
+Image tags are the plain version (`0.1.0`), without the `vehicle-logbook-v` prefix the release tag carries; `latest` also exists but
+moves on every release, so prefer a specific version. The versions are listed on the project's
+[Releases page](https://github.com/ayeshLK/vehicle-logbook/releases), and the image is published by the release process (see
+[Building, testing and releasing](releasing.md)).
 
-Find the current version on the project's [Releases page](https://github.com/ayeshLK/vehicle-logbook/releases); the image tags are the plain
-version (`0.1.0`), without the `vehicle-logbook-v` prefix the release tag carries. Images are published by the release process (see
-[Building, testing and releasing](releasing.md)). If `docker compose pull` is refused, build it yourself as described above.
+## Building from source (for development)
+
+`docker-compose-dev.yml` is the same stack with the logbook image built from this source tree, which is what you want when you change the code:
+
+```
+docker compose -f docker-compose-dev.yml up -d --build
+```
+
+It uses the same volumes and settings as the other file. A check in CI fails if the two files ever differ in anything but where the image comes
+from. Set `COMPOSE_FILE=docker-compose-dev.yml` in your shell to drop the `-f` from the other commands in this guide.
 
 ## Where things are
 
@@ -156,8 +178,8 @@ version (`0.1.0`), without the `vehicle-logbook-v` prefix the release tag carrie
 | `LOGBOOK_PASSWORD` | none | Turns on sign-in; at least 12 characters |
 | `LOGBOOK_HOSTS` | none | Extra names or addresses it answers to, comma-separated (needs a password) |
 | `LOGBOOK_DEFAULT_SNI` | `localhost` | The address to use when you open it by IP |
-| `LOGBOOK_CADDYFILE` | `./docker/Caddyfile` | Use `./docker/Caddyfile.domain` for a real domain |
-| `LOGBOOK_ACME_EMAIL` | none | For the domain setup |
+| `LOGBOOK_VERSION` | the release named in the file | The release image to run |
+| `LOGBOOK_ACME_EMAIL` | none | Only for the real-domain setup, which requires it |
 | `BACKUP_EVERY_HOURS` | `24` | Hours between automatic backups; `0` turns them off |
 | `BACKUP_KEEP` | `7` | How many verified backups to keep |
 
@@ -207,10 +229,14 @@ docker compose start
 ## Upgrading
 
 ```
-docker compose exec logbook logbook backup     # a verified backup first
-git pull                                        # the new version of the project
-docker compose up -d --build                    # rebuild and replace the containers
+docker compose exec logbook logbook backup                                                                    # a verified backup first
+curl -fsSLO https://raw.githubusercontent.com/ayeshLK/vehicle-logbook/main/docker-compose.yml   # the new file names the new release
+docker compose pull                                                                                           # fetch that image
+docker compose up -d                                                                                          # replace the containers
 ```
+
+(Or leave the file alone and run `LOGBOOK_VERSION=<new version> docker compose pull`, then `docker compose up -d`.) If you build from source,
+`git pull` and `docker compose -f docker-compose-dev.yml up -d --build` instead.
 
 The database migrates itself on start and your records are untouched. If an upgrade ever fails, restore the backup you just made.
 
@@ -245,7 +271,9 @@ the token is created on the **Agent** screen and kept in the data volume.
 | --- | --- |
 | Apple silicon (ARM), Docker Desktop-style VM | Run by hand: start, HTTPS, sign-in, data surviving restarts, backups, restore |
 | Linux on Intel/AMD | Run on every change by CI: the stack starts, answers over HTTP and HTTPS, runs as a non-root user, and host folder mounts behave as described above |
-| Published image (0.1.0) | Pulled and run by hand on Apple silicon through `LOGBOOK_IMAGE`: healthy over HTTP and HTTPS, Node 26, non-root, integrity check clean. The Intel/AMD half of the published image has not been pulled and run by hand (CI runs the same source built on Intel) |
+| `docker-compose.yml` with the published image | Run by hand on Apple silicon with 0.1.0 pulled from the registry: healthy over HTTP and HTTPS, by name with a password, plain HTTP refused under a network name, Node 26, non-root, integrity check clean. From the next release on, CI also pulls each published image and starts it through this file on Linux/Intel, then checks both platforms exist |
+| `docker-compose-dev.yml` (build from source) | Run by hand, and run by CI on every change |
+| `docker/docker-compose.domain.yml` (real domain) | Renders and its Caddy configuration validates; not run against Let's Encrypt |
 | ARM image on other hardware | Built on every push to `main`; not yet run on a Raspberry Pi or other ARM Linux |
 | Windows (WSL 2 or Docker Desktop) | Not tested |
 | The certificate steps for each device | The certificate was checked with `curl`; each operating system's steps are the standard ones, not run by me |

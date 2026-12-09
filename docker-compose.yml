@@ -12,13 +12,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# Runs a released logbook: pulls the published image and starts it with Caddy providing HTTPS. This file is all you need (plus an
+# optional .env beside it); see docs/docker.md. To build from source instead, use docker-compose-dev.yml.
+#
+#   docker compose up -d
+
 name: vehicle-logbook
 
 services:
   logbook:
-    build: .
-    # Built here by default. To run a published release instead, set LOGBOOK_IMAGE (see docs/docker.md).
-    image: ${LOGBOOK_IMAGE:-vehicle-logbook:local}
+    # A pinned release. Each release updates this version; set LOGBOOK_VERSION to run another one, for example to stay on the
+    # current one while you read the changes.
+    image: ghcr.io/ayeshlk/vehicle-logbook:${LOGBOOK_VERSION:-0.1.0} # x-release-please-version
     init: true
     restart: unless-stopped
     ports:
@@ -54,14 +59,45 @@ services:
     environment:
       # An empty value would be read as an empty site address, so the unused placeholder stands in when no hosts are given.
       LOGBOOK_HOSTS: ${LOGBOOK_HOSTS:-logbook.invalid}
-      LOGBOOK_ACME_EMAIL: ${LOGBOOK_ACME_EMAIL:-}
       # When you open the logbook by an IP address (https://192.168.1.20:8443), set this to that address.
       LOGBOOK_DEFAULT_SNI: ${LOGBOOK_DEFAULT_SNI:-localhost}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
     volumes:
-      - ${LOGBOOK_CADDYFILE:-./docker/Caddyfile}:/etc/caddy/Caddyfile:ro
       # The certificate authority and certificates: keeping them is what keeps your devices trusting the logbook.
       - caddy-data:/data
       - caddy-config:/config
+
+# HTTPS in front of the logbook, using Caddy's own local certificate authority (kept in the caddy-data volume, so a device that
+# trusts its root certificate once keeps trusting it). For a real domain with a public certificate, see docs/docker.md.
+# ($$ is how Compose writes a literal $, which Caddy uses for environment values.)
+configs:
+  caddyfile:
+    content: |
+      {
+        admin off
+        # The published HTTPS port is not the standard one, so an automatic redirect from HTTP would point at the wrong place.
+        auto_https disable_redirects
+        # A browser sends no server name when you type an IP address, so Caddy needs to know which certificate to offer then.
+        default_sni {$$LOGBOOK_DEFAULT_SNI:localhost}
+      }
+
+      (logbook) {
+        tls internal
+        encode zstd gzip
+        reverse_proxy logbook:3000
+      }
+
+      # This computer.
+      localhost {
+        import logbook
+      }
+
+      # Other names or addresses, from LOGBOOK_HOSTS (for example "logbook.home, 192.168.1.20"). The placeholder is never used.
+      {$$LOGBOOK_HOSTS:logbook.invalid} {
+        import logbook
+      }
 
 volumes:
   logbook-data:

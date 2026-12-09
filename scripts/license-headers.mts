@@ -59,7 +59,7 @@ export function headerFor(extension: string): string | null {
 
 const SKIP = new Set(["node_modules", "dist", "data", "demo-data", ".git"]);
 const ROOTS = ["src", "web", "tests", "scripts"];
-const ROOT_FILES = ["vitest.config.ts", "Dockerfile", "docker-compose.yml", "docker/Caddyfile", "docker/Caddyfile.domain", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/dependabot.yml"];
+const ROOT_FILES = ["vitest.config.ts", "Dockerfile", "docker-compose.yml", "docker-compose-dev.yml", "docker/docker-compose.domain.yml", "docker/Caddyfile.domain", ".github/workflows/ci.yml", ".github/workflows/release.yml", ".github/dependabot.yml"];
 
 /** The comment style is chosen by extension; a Dockerfile has none, so it is recognised by name. */
 export const kindOf = (path: string): string => (basename(path) === "Dockerfile" || basename(path).startsWith("Caddyfile") ? ".dockerfile" : extname(path));

@@ -12,15 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# HTTPS for a real domain name with a publicly trusted certificate (Let's Encrypt), so no device needs to trust anything.
-# The domain must point at this machine and the HTTPS port must be reachable as 443 from the internet:
-#
-#   LOGBOOK_CADDYFILE=./docker/Caddyfile.domain
-#   LOGBOOK_HOSTS=logbook.example.com
-#   LOGBOOK_ACME_EMAIL=you@example.com
-#   LOGBOOK_BIND=0.0.0.0
-#   LOGBOOK_HTTPS_PORT=443
-#   LOGBOOK_PASSWORD=...        (required: the logbook is then on the internet)
+# HTTPS for a real domain name with a publicly trusted certificate (Let's Encrypt), so no device needs to trust anything. Used through
+# docker/docker-compose.domain.yml, which swaps it in for Caddy's default configuration; see that file and docs/docker.md.
 {
 	admin off
 	email {$LOGBOOK_ACME_EMAIL}
