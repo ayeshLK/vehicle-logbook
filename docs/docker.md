@@ -86,6 +86,9 @@ certificate. You get a password page first.
   **Settings → Sign-in sessions → Sign out everywhere**. It asks for the password again, replaces the signing key, and every session
   on every device ends at once. Changing the password or deleting `session.key` does the same.
 - **Wrong guesses are limited:** 5 per client and 50 overall in 15 minutes, then a wait (a restart clears the counters).
+  Each wrong password and each lockout is written to the log (`docker compose logs logbook`) with the time and client address, never the
+  password, so you can notice someone guessing. Anyone who can reach the sign-in page can use the overall limit to lock you out for 15
+  minutes; that is a nuisance, not a way in.
 - **The agent endpoint is separate.** `/mcp` stays behind its own token and is not affected; the health check stays open.
 - **The password can come from a secret file** instead: `LOGBOOK_PASSWORD_FILE=/run/secrets/logbook_password`.
 

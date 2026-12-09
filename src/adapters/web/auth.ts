@@ -55,6 +55,8 @@ export interface AuthOptions {
   /** Trust X-Forwarded-For and X-Forwarded-Proto from a reverse proxy in front of the app. */
   trustProxy?: boolean;
   now?: () => number;
+  /** Where sign-in events (wrong passwords, lockouts, sign out everywhere) are written; the container log by default. */
+  log?: (line: string) => void;
 }
 
 export interface Auth {
@@ -114,6 +116,7 @@ function loginPage(next: string, message: string | null): string {
 
 export function createAuth(options: AuthOptions): Auth {
   const now = options.now ?? Date.now;
+  const log = options.log ?? ((line: string) => console.warn(`[sign-in] ${line}`));
 
   // The password is turned into a verifier once; each attempt is hashed the same slow way and compared in constant time.
   const salt = randomBytes(16);
@@ -192,6 +195,16 @@ export function createAuth(options: AuthOptions): Auth {
     }
     return entry;
   };
+  /** Records a wrong password (never the password itself) and says so when it tips the client or the whole app into a lockout. */
+  const recordFailure = (key: string, where: string) => {
+    const client = bucket(key);
+    const overall = bucket("*");
+    client.count++;
+    overall.count++;
+    const who = key.slice(0, 64).replace(/[^\w.:%-]/g, "?");
+    const lock = client.count === FAILURES_PER_CLIENT ? `; ${who} is locked out for ${Math.ceil(WINDOW_MS / 60_000)} minutes` : overall.count === FAILURES_OVERALL ? `; all sign-ins are paused for ${Math.ceil(WINDOW_MS / 60_000)} minutes` : "";
+    log(`Wrong password ${where} from ${who} (${client.count} of ${FAILURES_PER_CLIENT} allowed)${lock}`);
+  };
   const blockedFor = (key: string): number => {
     const client = bucket(key);
     const overall = bucket("*");
@@ -244,8 +257,7 @@ export function createAuth(options: AuthOptions): Auth {
     }
     const attempt = typeof body["password"] === "string" ? body["password"] : "";
     if (!passwordMatches(attempt)) {
-      bucket(key).count++;
-      bucket("*").count++;
+      recordFailure(key, "on the sign-in page");
       return c.html(loginPage(next, "That password is not right."), 401, headers);
     }
     failures.delete(key);
@@ -271,12 +283,12 @@ export function createAuth(options: AuthOptions): Auth {
     }
     const body = (await c.req.json().catch(() => ({}))) as { password?: unknown };
     if (typeof body.password !== "string" || !passwordMatches(body.password)) {
-      bucket(key).count++;
-      bucket("*").count++;
+      recordFailure(key, "when signing out everywhere");
       return c.json({ error: "wrong_password", message: "That password is not right." }, 401);
     }
     failures.delete(key);
     rotateKey();
+    log(`Signed out everywhere (requested from ${clientKey(c).slice(0, 64).replace(/[^\w.:%-]/g, "?")})`);
     setCookie(c, "", 0);
     return c.json({ signedOutEverywhere: true });
   });

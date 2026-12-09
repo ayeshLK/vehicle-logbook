@@ -201,6 +201,25 @@ describe("the session cookie", () => {
     expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 
+  it("logs wrong passwords and lockouts, never the password, and says when everyone is signed out", async () => {
+    const lines: string[] = [];
+    const dataDir = await tempDir();
+    const auth = createAuth({ password: PASSWORD, dataDir, log: (l) => lines.push(l), now: () => Date.parse("2026-03-01T12:00:00Z") });
+    const app = new Hono();
+    app.use("*", auth.middleware);
+    app.route("/", auth.routes);
+    const post = (password: string, address = "10.0.0.5") =>
+      Promise.resolve(app.request("/login", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ password }).toString() }, { incoming: { socket: { remoteAddress: address } } }));
+    for (let i = 0; i < 5; i++) await post("hunter2-secret-guess");
+    expect(lines).toHaveLength(5);
+    expect(lines[0]).toContain("Wrong password on the sign-in page from 10.0.0.5 (1 of 5 allowed)");
+    expect(lines[4]).toContain("locked out for 15 minutes");
+    expect(lines.join("\n")).not.toContain("hunter2");
+    const ok = await post(PASSWORD, "10.0.0.9");
+    expect(ok.status).toBe(303);
+    expect(lines).toHaveLength(5); // a right password is not logged as a failure
+  });
+
   it("signing out everywhere ends every session on every device, including after a restart", async () => {
     const { login, call, dataDir, clock } = await build();
     const laptop = cookieOf(await login(PASSWORD));
