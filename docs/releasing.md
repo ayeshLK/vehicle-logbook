@@ -42,6 +42,13 @@ Merge pull requests by **squash**, so the pull request title (checked by CI) is 
 
 Nothing is published until you merge the release pull request.
 
+### Repeating an image publish
+
+If the publish step fails or is incomplete after a release was made, run the **Release** workflow by hand (*Actions → Release → Run
+workflow*) and enter the version, for example `0.1.0`. It builds that release's own tag and pushes its version tags (`0.1.0`, `0.1`); it
+never moves `latest`, which only a new release sets. The release tags carry the component name (`vehicle-logbook-v0.1.0`); the image
+tags are the plain version.
+
 ### The first release
 
 The first release pull request is triggered by the `Release-As: 0.1.0` line in the commit that added the pipeline, so it proposes
