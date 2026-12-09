@@ -1,13 +1,30 @@
 # Changelog
 
-## 0.1.0 (2026-12-09)
+## 0.1.0 (2026-12-10)
 
+The first release of the Vehicle Logbook: a self-hosted logbook for an electric vehicle. It runs on your own computer, keeps its data
+in a folder or Docker volume you control, and needs no account or cloud.
+
+### Features
+
+* **Charges and weekly checks.** Log a charge from the charger's figure and the battery percentage before and after (it works for cars
+  that show only a percentage and never the energy that reached the battery), plus a quick odometer check with optional 12V and pack voltages.
+* **Service history.** What the garage did, the next-due odometer or date for each job, readings (voltages, tyre depths, alignment) and documents.
+* **What's due.** Overdue, due soon and upcoming items, with an estimate of when each falls due.
+* **Trends and insights.** Charts with limits, projections and comparison, and efficiency, charging power, cell-voltage spread and costs by month.
+* **An AI agent can help.** Connect an agent over MCP with three access levels and an audit of everything it changed; it uses the same checks as the screens.
+* **Your data stays yours.** Full export in a plain documented format, spreadsheets, verified automatic backups, restore and an integrity check.
+* **Optional password sign-in,** with limits on wrong guesses (each one logged) and a "Sign out everywhere" button in Settings.
+* **Docker.** `docker compose up` starts the logbook with Caddy providing HTTPS; data and backups live in volumes. Images for Intel/AMD
+  and ARM are published to `ghcr.io/ayeshlk/vehicle-logbook` with each release. See [Running with Docker](docs/docker.md).
 
 ### Bug fixes
 
-* explain unwritable folders and prove folder mounts in CI ([#4](https://github.com/ayeshLK/vehicle-logbook/issues/4)) ([e064ec2](https://github.com/ayeshLK/vehicle-logbook/commit/e064ec2c66c709eb931c93167154df71997fc242))
+* A data or backups folder the program cannot write to now stops at startup with a message naming the folder, the user and the fix,
+  instead of a stack trace ([#4](https://github.com/ayeshLK/vehicle-logbook/issues/4)).
 
+### Notes
 
-### CI
-
-* add build, test and release pipelines ([986b1ee](https://github.com/ayeshLK/vehicle-logbook/commit/986b1ee88f7af0fae60461cbbed7c792005a2864))
+* **Requires Node 26** (the current LTS line) to run without Docker; the Docker image already includes it.
+* **Not yet tested:** Windows, and a real Raspberry Pi or other ARM Linux machine. The certificate steps for each device are the standard
+  ones, not run on every system. See the "What has been tested" table in the Docker guide.
