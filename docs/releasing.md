@@ -37,7 +37,7 @@ Merge pull requests by **squash**, so the pull request title (checked by CI) is 
    you want to release.
 2. Merging it creates the tag (`v0.2.0`) and the GitHub release with the notes.
 3. The same workflow then builds the image for **Intel/AMD and ARM** and publishes it to the GitHub Container Registry as
-   `ghcr.io/<owner>/vehicle-logbook` with the tags `0.2.0`, `0.2` (and `1` once past 1.0) and `latest`, with a software bill of materials and
+   `ghcr.io/<owner>/vehicle-logbook` with the tags `0.2.0`, `0.2` (and `1` once past 1.0, since `0` would mean "any 0.x") and `latest`, with a software bill of materials and
    build provenance attached.
 
 Nothing is published until you merge the release pull request.
