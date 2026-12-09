@@ -1,0 +1,82 @@
+# Building, testing and releasing
+
+## What runs on every change (CI)
+
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`:
+
+- **Build and test:** type checks (server and screens), the server and screen builds, the licence-header check and the whole test suite, on
+  the Node version in `.nvmrc`.
+- **Container image:** starts the real stack with `docker compose up --wait` (the logbook and Caddy), checks the health endpoint over HTTP
+  and HTTPS, and checks the logbook runs as a non-root user. On pushes to `main` it also builds the image for Intel/AMD and ARM, so an ARM
+  build problem shows up before a release needs it.
+- **Pull request title:** must follow the commit style below.
+
+## Commit style
+
+Releases and the changelog are worked out from commit messages in the [Conventional Commits](https://www.conventionalcommits.org) style:
+
+| Prefix | Meaning | Effect on the version (before 1.0) |
+| --- | --- | --- |
+| `feat:` | A new capability | minor (0.1.0 to 0.2.0) |
+| `fix:` | A bug fix | patch (0.1.0 to 0.1.1) |
+| `perf:` | A speed-up | patch |
+| `docs:` | Documentation only | appears in the changelog, no release on its own |
+| `build:` `ci:` `chore:` `refactor:` `test:` | Housekeeping | no release on its own |
+
+Add `!` after the prefix (`feat!: ...`) or a `BREAKING CHANGE:` line in the body for a change that breaks existing data or settings;
+that bumps the minor version before 1.0 and the major version after.
+
+Merge pull requests by **squash**, so the pull request title (checked by CI) is the one commit message that counts.
+
+## How a release happens
+
+`.github/workflows/release.yml` runs on every push to `main`, using [release-please](https://github.com/googleapis/release-please):
+
+1. It keeps **one release pull request** open. It holds the next version number (in `package.json` and `package-lock.json`) and the changelog
+   (`CHANGELOG.md`), worked out from the commits since the last release. Read it, edit the changelog text if you like, then merge it when
+   you want to release.
+2. Merging it creates the tag (`v0.2.0`) and the GitHub release with the notes.
+3. The same workflow then builds the image for **Intel/AMD and ARM** and publishes it to the GitHub Container Registry as
+   `ghcr.io/<owner>/vehicle-logbook` with the tags `0.2.0`, `0.2` (and `1` once past 1.0) and `latest`, with a software bill of materials and
+   build provenance attached.
+
+Nothing is published until you merge the release pull request.
+
+### The first release
+
+The first release pull request is triggered by the `Release-As: 0.1.0` line in the commit that added the pipeline, so it proposes
+`0.1.0`. The older commits are not in the conventional style, so the changelog will be short: edit it in the pull request.
+
+## One-time setup on GitHub
+
+After creating the repository and pushing:
+
+```
+gh repo create vehicle-logbook --public --source=. --remote=origin --push
+```
+
+1. **Let Actions open pull requests:** *Settings → Actions → General → Workflow permissions → tick "Allow GitHub Actions to create and approve
+   pull requests".* Without it the release pull request cannot be created.
+2. **Make the image public (after the first release):** a new container package starts private. *Your profile → Packages → vehicle-logbook →
+   Package settings → Change visibility → Public*, so people can `docker pull` it without signing in. Also link it to the repository on
+   that page so it inherits the licence and README.
+3. **Squash merging:** *Settings → General → Pull Requests*: allow squash merging only, and set the default commit message to the pull
+   request title.
+4. **Protect `main` (recommended):** a ruleset that requires pull requests and the CI checks *Build and test* and *Container image* to pass.
+5. **Optional token so checks run on the release pull request:** pull requests opened by the default workflow token do not start other
+   workflows, so CI would not run on the release pull request. If you want it to, create a fine-grained personal access token limited to
+   this repository with *Contents* and *Pull requests* read/write, and store it as the repository secret `RELEASE_PLEASE_TOKEN`. The workflow
+   uses it automatically when present. Without it everything still works; you just merge the release pull request without those checks
+   (it only changes the version and changelog, and the commits in it already passed CI).
+
+## Keeping dependencies current
+
+`.github/dependabot.yml` opens one grouped pull request a week each for the pinned GitHub Actions, the npm packages and the base images.
+Their titles start with `chore(deps)`, so they do not trigger a release by themselves. Every action in the workflows is pinned to a full
+commit hash (with the version in a comment) so a moved tag cannot change what runs; Dependabot updates them.
+
+## Not verified yet
+
+The workflows are linted and the steps they run were run locally (the build, the tests, the compose start and checks), but the workflows
+themselves have not run on GitHub, and neither has release-please, because the repository was not on GitHub when they were written. Expect
+to fix small things on the first run.

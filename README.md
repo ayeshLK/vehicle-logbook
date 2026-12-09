@@ -62,6 +62,7 @@ screen.
 | --- | --- |
 | [Using the logbook](docs/usage.md) | What to record, every screen, reading the charts and efficiency numbers |
 | [Running with Docker](docs/docker.md) | The image, the compose file, volumes, backups, upgrading |
+| [Building, testing and releasing](docs/releasing.md) | The CI checks, commit style, how a release is made and published |
 | [Connecting an agent](docs/agent.md) | Setting up MCP, access levels, the tools and how writes are made safe |
 | [Export, import and backups](docs/portability.md) | Taking your data out, restoring, moving to another database |
 | [Threshold sensitivity](docs/sensitivity.md) | Which settings matter and what to look for with real data |
