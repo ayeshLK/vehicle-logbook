@@ -17,7 +17,8 @@ name: vehicle-logbook
 services:
   logbook:
     build: .
-    image: vehicle-logbook:local
+    # Built here by default. To run a published release instead, set LOGBOOK_IMAGE (see docs/docker.md).
+    image: ${LOGBOOK_IMAGE:-vehicle-logbook:local}
     init: true
     restart: unless-stopped
     ports:

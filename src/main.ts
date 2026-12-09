@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { existsSync, mkdirSync } from "node:fs";
+import { accessSync, constants, existsSync, mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -25,12 +25,32 @@ import { createWebApp } from "./adapters/web/index.js";
 import { applyPendingRestore, readBackupStatus, runScheduledBackup } from "./data/index.js";
 import { createRequestGuard, parseAllowedHosts } from "./local-guard.js";
 
+/** Creates the folder if needed and stops with a plain explanation when this program cannot write to it, instead of a stack trace. */
+function requireWritableFolder(dir: string, setting: string): void {
+  try {
+    mkdirSync(dir, { recursive: true });
+    accessSync(dir, constants.W_OK);
+  } catch (error) {
+    const user = typeof process.getuid === "function" ? ` (it runs as user id ${process.getuid()})` : "";
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(
+      `${setting} is ${dir}, and this program cannot write there${user}: ${reason}\n` +
+        `Make that folder writable by that user. In Docker, a folder mounted at /data or /backups must be owned by user id 1000 ` +
+        `(sudo chown -R 1000:1000 <folder>); the default named volumes need nothing.`,
+    );
+    process.exit(1);
+  }
+}
+
 /**
  * Starts the application: the database and attachments under DATA_DIR, the HTTP endpoints, and the
  * built web UI. It answers only requests addressed to this computer, because there is no sign-in yet.
  */
 async function main(): Promise<void> {
   const dataDir = resolve(process.env["DATA_DIR"] ?? "data");
+  const backupsDir = resolve(process.env["BACKUP_DIR"] ?? join(dataDir, "backups"));
+  requireWritableFolder(dataDir, "DATA_DIR");
+  requireWritableFolder(backupsDir, "BACKUP_DIR");
   const port = Number(process.env["PORT"] ?? 3000);
   const host = process.env["HOST"] ?? "127.0.0.1";
   const webDir = resolve(process.env["WEB_DIR"] ?? "web/dist");
@@ -58,14 +78,11 @@ async function main(): Promise<void> {
   }
   const isAllowedRequest = createRequestGuard(allowedHosts);
 
-  mkdirSync(dataDir, { recursive: true });
-
   // A restore asked for on the Agent/Data screen is carried out now, before the database is opened.
   const restore = await applyPendingRestore(dataDir, () => new Date().toISOString());
   if (restore.applied) console.log("A restore from a backup was applied. The previous state was saved under the safety folder.");
   if (restore.error) console.error(`A requested restore could not be carried out and the data was left as it was: ${restore.error}`);
 
-  const backupsDir = resolve(process.env["BACKUP_DIR"] ?? join(dataDir, "backups"));
   const app = await createApp({ filename: resolve(dataDir, "vehicle.db"), backupsDir });
 
   const server = new Hono();

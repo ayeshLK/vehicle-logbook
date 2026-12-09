@@ -116,6 +116,29 @@ feature to publish `http://127.0.0.1:3000` over HTTPS on your tailnet (its comma
 follow [Tailscale's documentation](https://tailscale.com/kb/1242/tailscale-serve) for your version; I have not tested this route).
 Tailscale does the encryption and the access control, so a password is optional on that route, though setting one is harmless.
 
+## Using a published image instead of building
+
+Each release publishes a ready-made image for Intel/AMD and ARM (Raspberry Pi, Apple silicon) to the GitHub Container Registry, so you
+do not have to build it. In your `.env` (or the shell), name the version:
+
+```
+LOGBOOK_IMAGE=ghcr.io/ayeshlk/vehicle-logbook:0.1.0
+```
+
+then fetch and start it without building:
+
+```
+docker compose pull logbook
+docker compose up -d --no-build
+```
+
+Upgrading is the same with the new version number (take a backup first, as under *Upgrading*). Use a specific version rather than
+`latest`, so an upgrade only happens when you choose it. You still need `docker-compose.yml` and the `docker/` folder from this project;
+only the image comes from the registry.
+
+> The image is published when a release is made (see [Building, testing and releasing](releasing.md)). Until the first release exists, or
+> if the package has not been made public yet, `docker compose pull` will fail and you should build it as described above.
+
 ## Where things are
 
 | | In the container | Docker volume |
@@ -196,6 +219,9 @@ To keep the data in a folder on your computer, replace the `logbook-data` and `l
 with, for example, `./data:/data` and `./backups:/backups`. The logbook container runs as user id 1000, so on Linux those folders
 must be writable by it: `sudo chown -R 1000:1000 data backups`. Keep `caddy-data` as a volume.
 
+If the folder is not writable, the logbook stops at once and says which folder and which user, instead of failing later. macOS and
+Windows (Docker Desktop) map file ownership for you, so the `chown` is only needed on Linux.
+
 ## Using an agent
 
 Connect your agent to `http://127.0.0.1:3000/mcp` (or the HTTPS address) exactly as described in [Connecting an agent](agent.md);
@@ -208,11 +234,22 @@ the token is created on the **Agent** screen and kept in the data volume.
 - **The container will not start and mentions `LOGBOOK_HOSTS` or `ALLOWED_HOSTS`:** you set hosts without a password. Set
   `LOGBOOK_PASSWORD` (12 or more characters).
 - **403 "only answers requests addressed to this computer":** the name in the address is not in `LOGBOOK_HOSTS`.
+- **"cannot write there" and the container exits:** a folder you mounted is not writable by user id 1000; see *Using a folder instead of
+  volumes*.
 - **Caddy keeps restarting:** `docker compose logs caddy` says why, usually a typo in `LOGBOOK_HOSTS`.
+
+## What has been tested
+
+| | Status |
+| --- | --- |
+| Apple silicon (ARM), Docker Desktop-style VM | Run by hand: start, HTTPS, sign-in, data surviving restarts, backups, restore |
+| Linux on Intel/AMD | Run on every change by CI: the stack starts, answers over HTTP and HTTPS, runs as a non-root user, and host folder mounts behave as described above |
+| ARM image | Built on every push to `main`; run by hand on Apple silicon, not yet on a Raspberry Pi or other ARM Linux |
+| Windows (WSL 2 or Docker Desktop) | Not tested |
+| The certificate steps for each device | The certificate was checked with `curl`; each operating system's steps are the standard ones, not run by me |
 
 ## What the images contain
 
 The logbook image: Node 22, the compiled server and the built web screens, the `logbook` command, and the licence files
 (`LICENSE`, `NOTICE`, `THIRD-PARTY-NOTICES.md`). No compiler, no tests. Caddy is the official `caddy:2-alpine` image, unmodified.
-Built here for the machine's own architecture; published images for both Intel/AMD and ARM (Raspberry Pi, Apple silicon) come with
-the release process.
+Releases publish the logbook image for both Intel/AMD and ARM.
