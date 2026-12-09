@@ -76,6 +76,35 @@ jobs:
         if: always()
         run: docker compose down -v
 
+      # A folder mounted from the host (instead of a named volume) must be writable by the container's user, id 1000. A folder
+      # it cannot write to must be refused with a plain explanation, and a correctly owned one must work. This only behaves
+      # like a real Linux host on Linux, which is why it runs here.
+      - name: Check host folder mounts
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/mnt/locked" "$RUNNER_TEMP/mnt/good"
+          sudo chown root:root "$RUNNER_TEMP/mnt/locked"
+          sudo chmod 755 "$RUNNER_TEMP/mnt/locked"
+          sudo chown 1000:1000 "$RUNNER_TEMP/mnt/good"
+
+          if out=$(docker run --rm -v "$RUNNER_TEMP/mnt/locked:/data" vehicle-logbook:local 2>&1); then
+            echo "A folder the container cannot write to was accepted"; exit 1
+          fi
+          echo "$out"
+          echo "$out" | grep -q "cannot write there"
+
+          docker run -d --name mount-test -v "$RUNNER_TEMP/mnt/good:/data" -e BACKUP_EVERY_HOURS=0 vehicle-logbook:local
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' mount-test)
+            [ "$status" = healthy ] && break
+            sleep 2
+          done
+          test "$status" = healthy
+          test "$(stat -c %u "$RUNNER_TEMP/mnt/good/vehicle.db")" = 1000
+      - name: Remove the mount test
+        if: always()
+        run: docker rm -f mount-test || true
+
       # The release image is built for Intel/AMD and ARM, so the ARM build is proven here before a release needs it.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         if: github.event_name == 'push'
