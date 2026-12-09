@@ -37,17 +37,31 @@ npm run demo
 
 The demo uses its own folder (`./demo-data`) and never touches your real data.
 
+### With Docker
+
+```
+docker compose up -d --build
+```
+
+This starts the logbook with **HTTPS** in front of it (Caddy). Open **https://localhost:8443** (your browser warns until you trust the
+certificate once; see [Running with Docker](docs/docker.md)) or, straight away, **http://127.0.0.1:3000**, which is reachable from
+this computer only. Your records are kept in Docker volumes, backups included, and survive upgrades.
+
 ## Security: it is for your own computer
 
-The app has no sign-in. It listens only on `127.0.0.1` and refuses any request that is not addressed to your own computer, so a
-web page you visit cannot reach it. Do not expose it to a network or the internet as it is. The agent endpoint is separate and
-needs a token you create on the **Agent** screen.
+By default the app has no sign-in. It listens only on `127.0.0.1` and refuses any request that is not addressed to your own
+computer, so a web page you visit cannot reach it. To use it from a phone or another device, turn on the sign-in by setting
+`LOGBOOK_PASSWORD` and list the names it should answer to in `ALLOWED_HOSTS`. The app then refuses to answer other devices without a
+password, **and refuses plain HTTP for any name other than this computer's own**: it must be served over HTTPS. The Docker setup does
+this for you (see [Running with Docker](docs/docker.md)). The agent endpoint is separate and needs a token you create on the **Agent**
+screen.
 
 ## Documentation
 
 | | |
 | --- | --- |
 | [Using the logbook](docs/usage.md) | What to record, every screen, reading the charts and efficiency numbers |
+| [Running with Docker](docs/docker.md) | The image, the compose file, volumes, backups, upgrading |
 | [Connecting an agent](docs/agent.md) | Setting up MCP, access levels, the tools and how writes are made safe |
 | [Export, import and backups](docs/portability.md) | Taking your data out, restoring, moving to another database |
 | [Threshold sensitivity](docs/sensitivity.md) | Which settings matter and what to look for with real data |
@@ -65,6 +79,10 @@ Set these as environment variables when starting the app.
 | `BACKUP_EVERY_HOURS` | `24` | Hours between automatic backups; `0` turns them off |
 | `BACKUP_KEEP` | `7` | How many verified backups to keep |
 | `BACKUP_DIR` | `<DATA_DIR>/backups` | Where backups go |
+| `LOGBOOK_PASSWORD` | none | Turns on sign-in (at least 12 characters); or `LOGBOOK_PASSWORD_FILE` for a file holding it |
+| `ALLOWED_HOSTS` | none | Extra host names the app answers to. It refuses to start with this set unless a password is set |
+| `TRUST_PROXY` | none | `true` only behind a reverse proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto` (the Docker setup does) |
+| `ALLOW_PLAIN_HTTP` | none | `true` allows plain HTTP under non-local names, only for a network you fully trust; not recommended |
 
 Command-line tools for export, import, backup, restore and the integrity check:
 `npm run logbook` prints the commands (see [Export, import and backups](docs/portability.md)).
@@ -76,6 +94,7 @@ npm test               # the whole test suite
 npm run typecheck      # server and core
 npm run typecheck:web  # the web screens
 npm run dev:web        # the web screens with live reload (run `npm run serve` alongside)
+npm run build          # compile the server to dist/ (what the Docker image runs)
 ```
 
 The code is split so the rules do not depend on how they are reached: `src/core` holds the domain rules and knows nothing about
