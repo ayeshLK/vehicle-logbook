@@ -1,0 +1,28 @@
+# Copyright 2026 Ayesh Almeida
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# For a real domain name with a publicly trusted certificate (Let's Encrypt), so no device has to trust anything. It replaces
+# Caddy's configuration with docker/Caddyfile.domain. Use it on top of the main file, from the folder that holds docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker/docker-compose.domain.yml up -d
+#
+# Set these in .env: LOGBOOK_HOSTS=logbook.example.com, LOGBOOK_ACME_EMAIL=you@example.com, LOGBOOK_PASSWORD=..., LOGBOOK_BIND=0.0.0.0,
+# LOGBOOK_HTTPS_PORT=443. The domain must point at this machine and port 443 must be reachable from the internet.
+services:
+  caddy:
+    command: caddy run --config /etc/caddy/Caddyfile.domain --adapter caddyfile
+    environment:
+      LOGBOOK_ACME_EMAIL: ${LOGBOOK_ACME_EMAIL:?set LOGBOOK_ACME_EMAIL}
+    volumes:
+      - ./docker/Caddyfile.domain:/etc/caddy/Caddyfile.domain:ro

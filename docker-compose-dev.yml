@@ -1,0 +1,105 @@
+# Copyright 2026 Ayesh Almeida
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# For working on the logbook: builds the image from this source tree instead of pulling a release. Everything else is the same as
+# docker-compose.yml (a check in CI fails if the two drift apart), so what you test here is what users run.
+#
+#   docker compose -f docker-compose-dev.yml up -d --build
+
+name: vehicle-logbook
+
+services:
+  logbook:
+    build: .
+    image: vehicle-logbook:local
+    init: true
+    restart: unless-stopped
+    ports:
+      # Plain HTTP, on this computer only, so you can start straight away before trusting the HTTPS certificate. Nothing
+      # outside this computer can reach it. Delete this line if you only want HTTPS.
+      - "127.0.0.1:${LOGBOOK_HTTP_PORT:-3000}:3000"
+    environment:
+      BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-7}
+      # Sign-in: a password of at least 12 characters turns it on. Required before the logbook is reachable from other devices.
+      LOGBOOK_PASSWORD: ${LOGBOOK_PASSWORD:-}
+      # Other names the logbook answers to (comma-separated), for example logbook.home, 192.168.1.20. Needs LOGBOOK_PASSWORD.
+      ALLOWED_HOSTS: ${LOGBOOK_HOSTS:-}
+      # Caddy (below) terminates HTTPS and says so in X-Forwarded-Proto; the app believes only a proxy it is told to trust.
+      TRUST_PROXY: "true"
+    volumes:
+      # Your records: the database and your documents, plus the sign-in's session key. They survive restarts, rebuilds
+      # and upgrades; only `docker compose down -v` deletes them.
+      - logbook-data:/data
+      # Verified backups. Copy these somewhere off this machine now and then (see docs/docker.md).
+      - logbook-backups:/backups
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      logbook:
+        condition: service_healthy
+    ports:
+      # HTTPS. By default only on this computer (https://localhost:8443). To reach it from other devices set LOGBOOK_BIND=0.0.0.0
+      # together with LOGBOOK_PASSWORD and LOGBOOK_HOSTS (see docs/docker.md).
+      - "${LOGBOOK_BIND:-127.0.0.1}:${LOGBOOK_HTTPS_PORT:-8443}:443"
+    environment:
+      # An empty value would be read as an empty site address, so the unused placeholder stands in when no hosts are given.
+      LOGBOOK_HOSTS: ${LOGBOOK_HOSTS:-logbook.invalid}
+      # When you open the logbook by an IP address (https://192.168.1.20:8443), set this to that address.
+      LOGBOOK_DEFAULT_SNI: ${LOGBOOK_DEFAULT_SNI:-localhost}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      # The certificate authority and certificates: keeping them is what keeps your devices trusting the logbook.
+      - caddy-data:/data
+      - caddy-config:/config
+
+# HTTPS in front of the logbook, using Caddy's own local certificate authority (kept in the caddy-data volume, so a device that
+# trusts its root certificate once keeps trusting it). For a real domain with a public certificate, see docs/docker.md.
+# ($$ is how Compose writes a literal $, which Caddy uses for environment values.)
+configs:
+  caddyfile:
+    content: |
+      {
+        admin off
+        # The published HTTPS port is not the standard one, so an automatic redirect from HTTP would point at the wrong place.
+        auto_https disable_redirects
+        # A browser sends no server name when you type an IP address, so Caddy needs to know which certificate to offer then.
+        default_sni {$$LOGBOOK_DEFAULT_SNI:localhost}
+      }
+
+      (logbook) {
+        tls internal
+        encode zstd gzip
+        reverse_proxy logbook:3000
+      }
+
+      # This computer.
+      localhost {
+        import logbook
+      }
+
+      # Other names or addresses, from LOGBOOK_HOSTS (for example "logbook.home, 192.168.1.20"). The placeholder is never used.
+      {$$LOGBOOK_HOSTS:logbook.invalid} {
+        import logbook
+      }
+
+volumes:
+  logbook-data:
+  logbook-backups:
+  caddy-data:
+  caddy-config:

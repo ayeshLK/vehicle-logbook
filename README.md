@@ -40,13 +40,15 @@ The demo uses its own folder (`./demo-data`) and never touches your real data.
 ### With Docker
 
 ```
-docker compose up -d --build
+curl -fsSLO https://raw.githubusercontent.com/ayeshLK/vehicle-logbook/main/docker-compose.yml
+docker compose up -d
 ```
 
 This starts the logbook with **HTTPS** in front of it (Caddy). Open **https://localhost:8443** (your browser warns until you trust the
 certificate once; see [Running with Docker](docs/docker.md)) or, straight away, **http://127.0.0.1:3000**, which is reachable from
-this computer only. Your records are kept in Docker volumes, backups included, and survive upgrades. Each release also publishes a
-ready-made image for Intel/AMD and ARM, so you can skip the build; see [Running with Docker](docs/docker.md).
+this computer only. That file pulls the ready-made release image (Intel/AMD and ARM), so there is nothing to build, and your records are
+kept in Docker volumes, backups included, and survive upgrades. To build from source instead, use `docker-compose-dev.yml`; see
+[Running with Docker](docs/docker.md).
 
 ## Security: it is for your own computer
 

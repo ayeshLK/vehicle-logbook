@@ -62,6 +62,9 @@ jobs:
       packages: write
       id-token: write
       attestations: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -71,6 +74,7 @@ jobs:
       # The release's tag carries the component name (vehicle-logbook-v0.1.0), which is not a version on its own, so the plain
       # version (0.1.0) is worked out here, checked, and used for the image tags. The source built is the release's own tag.
       - name: Work out the version and use that release's source
+        id: version
         env:
           TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
           INPUT_VERSION: ${{ inputs.version }}
@@ -85,6 +89,8 @@ jobs:
           tag=$(git tag --list "*v${version}" | head -n 1)
           [ -n "$tag" ] || { echo "No release tag for version $version"; exit 1; }
           echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
           git checkout --quiet "refs/tags/$tag"
           # The commit actually built, which on a manual run is not the one the workflow itself ran on.
@@ -126,3 +132,47 @@ jobs:
           sbom: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # The published image, not a rebuild of it: pulled and run through the file users run, from the release's own source.
+  verify-image:
+    name: Check the published image
+    needs: publish-image
+    if: ${{ !cancelled() && needs.publish-image.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.publish-image.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.publish-image.outputs.tag }}
+          persist-credentials: false
+      - name: Check the tags and platforms
+        run: |
+          set -eu
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          for tag in "$VERSION" "${VERSION%.*}"; do
+            out=$(docker buildx imagetools inspect "$image:$tag")
+            echo "$out" | grep -q "Platform:    linux/amd64"
+            echo "$out" | grep -q "Platform:    linux/arm64"
+            echo "$image:$tag has both platforms"
+          done
+      - name: Start it as a user would
+        run: LOGBOOK_VERSION="$VERSION" docker compose up -d --wait --wait-timeout 180
+      - name: Check it answers
+        run: |
+          set -eu
+          curl --fail --silent --show-error http://127.0.0.1:3000/api/health
+          echo
+          curl --fail --silent --show-error --insecure --retry 10 --retry-all-errors --retry-delay 1 https://localhost:8443/api/health
+          echo
+          test "$(docker compose exec -T logbook id -u)" = "1000"
+          docker compose exec -T logbook logbook check
+      - name: Show the log if it failed
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Stop it
+        if: always()
+        run: docker compose down -v
