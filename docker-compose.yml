@@ -23,7 +23,7 @@ services:
   logbook:
     # A pinned release. Each release updates this version; set LOGBOOK_VERSION to run another one, for example to stay on the
     # current one while you read the changes.
-    image: ghcr.io/ayeshlk/vehicle-logbook:${LOGBOOK_VERSION:-0.1.0} # x-release-please-version
+    image: ghcr.io/ayeshlk/vehicle-logbook:${LOGBOOK_VERSION:-0.2.0} # x-release-please-version
     init: true
     restart: unless-stopped
     ports:

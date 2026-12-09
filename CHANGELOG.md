@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.0](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.1.0...vehicle-logbook-v0.2.0) (2026-12-09)
+
+
+### Features
+
+* ship a ready-to-run compose file that pulls the release image ([#11](https://github.com/ayeshLK/vehicle-logbook/issues/11)) ([fa7d070](https://github.com/ayeshLK/vehicle-logbook/commit/fa7d0705fde8e364778db738d27e3bcb9caaea79))
+
+
+### Documentation
+
+* say the published image is available and what was tested ([#9](https://github.com/ayeshLK/vehicle-logbook/issues/9)) ([2c09b5a](https://github.com/ayeshLK/vehicle-logbook/commit/2c09b5af3cc561f17be32d73e9f8a2121cb3b73a))
+
 ## 0.1.0 (2026-12-10)
 
 The first release of the Vehicle Logbook: a self-hosted logbook for an electric vehicle. It runs on your own computer, keeps its data
