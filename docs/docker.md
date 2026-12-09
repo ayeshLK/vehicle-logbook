@@ -136,8 +136,9 @@ Upgrading is the same with the new version number (take a backup first, as under
 `latest`, so an upgrade only happens when you choose it. You still need `docker-compose.yml` and the `docker/` folder from this project;
 only the image comes from the registry.
 
-> The image is published when a release is made (see [Building, testing and releasing](releasing.md)). Until the first release exists, or
-> if the package has not been made public yet, `docker compose pull` will fail and you should build it as described above.
+Find the current version on the project's [Releases page](https://github.com/ayeshLK/vehicle-logbook/releases); the image tags are the plain
+version (`0.1.0`), without the `vehicle-logbook-v` prefix the release tag carries. Images are published by the release process (see
+[Building, testing and releasing](releasing.md)). If `docker compose pull` is refused, build it yourself as described above.
 
 ## Where things are
 
@@ -244,7 +245,8 @@ the token is created on the **Agent** screen and kept in the data volume.
 | --- | --- |
 | Apple silicon (ARM), Docker Desktop-style VM | Run by hand: start, HTTPS, sign-in, data surviving restarts, backups, restore |
 | Linux on Intel/AMD | Run on every change by CI: the stack starts, answers over HTTP and HTTPS, runs as a non-root user, and host folder mounts behave as described above |
-| ARM image | Built on every push to `main`; run by hand on Apple silicon, not yet on a Raspberry Pi or other ARM Linux |
+| Published image (0.1.0) | Pulled and run by hand on Apple silicon through `LOGBOOK_IMAGE`: healthy over HTTP and HTTPS, Node 26, non-root, integrity check clean. The Intel/AMD half of the published image has not been pulled and run by hand (CI runs the same source built on Intel) |
+| ARM image on other hardware | Built on every push to `main`; not yet run on a Raspberry Pi or other ARM Linux |
 | Windows (WSL 2 or Docker Desktop) | Not tested |
 | The certificate steps for each device | The certificate was checked with `curl`; each operating system's steps are the standard ones, not run by me |
 
