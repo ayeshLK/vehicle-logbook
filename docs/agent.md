@@ -41,10 +41,17 @@ Then do one of these, depending on the host:
 
 - **Trust it in the operating system** (the steps for macOS, Windows and Linux are in [Running with Docker](docker.md)). Hosts that use
   the system's trust store then work with no further setting.
-- **Point the host's runtime at the file.** For hosts built on Node.js (as the MCP client library is, and as Claude Code is), start
-  them with `NODE_EXTRA_CA_CERTS=/full/path/logbook-root.crt` in the environment. Verified with the MCP client library used by
-  `npm run smoke:agent`; not verified by me with any particular host application. For Python hosts the equivalents are
-  `SSL_CERT_FILE` or `REQUESTS_CA_BUNDLE`, which I have not tested.
+- **Point the host's runtime at the file.**
+  - **Node.js hosts, including Claude Code:** start them with `NODE_EXTRA_CA_CERTS=/full/path/logbook-root.crt` in the environment. This is
+    what `npm run smoke:agent` (the MCP client library) uses.
+  - **Codex:** start it with `CODEX_CA_CERTIFICATE=/full/path/logbook-root.crt` (Codex's documented setting; `SSL_CERT_FILE` is its
+    fallback). Add the server with the token held in an environment variable, so it is not written to a file:
+    `export LOGBOOK_AGENT_TOKEN=<your token>` then
+    `codex mcp add vehicle-logbook --url https://logbook.home.arpa:8443/mcp --bearer-token-env-var LOGBOOK_AGENT_TOKEN`.
+  - **Python hosts:** the equivalents are `SSL_CERT_FILE` or `REQUESTS_CA_BUNDLE`, which have not been tested.
+
+  The project's owner has connected **Claude Code and Codex** this way, both working (versions were not recorded). The environment variable
+  has to be set in the shell that starts the host. Other hosts have not been tried.
 
 If a host cannot be made to trust the root, **do not switch certificate checking off** (for example `NODE_TLS_REJECT_UNAUTHORIZED=0`):
 that removes the protection the encryption is for, since anything on the path could then pretend to be the logbook. Use another host.

@@ -305,7 +305,7 @@ Connect your agent to `https://logbook.home.arpa:8443/mcp` (or `https://localhos
 | `docker/docker-compose.domain.yml` (real domain) | Renders and its Caddy configuration validates; not run against Let's Encrypt |
 | ARM image on other hardware | Built on every push to `main`; not yet run on a Raspberry Pi or other ARM Linux |
 | Windows (WSL 2 or Docker Desktop) | Not tested |
-| The certificate steps for each device | The certificate was checked with `curl`, `openssl` and the MCP client library; each operating system's steps are the standard ones, not run by me, and no real agent host application has been tried yet |
+| The certificate steps for each device | The certificate was checked with `curl`, `openssl` and the MCP client library; each operating system's steps are the standard ones, not run by me, and the owner has tried the agent endpoint with Claude Code and Codex (both worked; versions not recorded). Other agent hosts, and browsers trusting the root, have not been tried yet |
 
 ## What the images contain
 
