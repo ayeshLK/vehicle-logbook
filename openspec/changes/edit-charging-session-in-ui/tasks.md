@@ -2,7 +2,7 @@
 
 ## 1. API: fetch one charge and save an edit
 
-- [ ] 1.1 Add `GET /api/charging-sessions/:id` and `PATCH /api/charging-sessions/:id` (with `?confirm=true`) using the existing core operations, answering 200 stored, 409 with the warnings and nothing changed, 422 with the field messages, 404 for an unknown charge; verify route tests for each answer, that a 409 changes nothing, that editing another value of a worked-out charge keeps it worked out, that changing an end level works the energy out again, that a typed energy makes it measured, that `null` works it out from the levels (and answers 422 beside the field when the levels are missing), and that the existing charging routes and the agent's correction tool are unaffected
+- [x] 1.1 Add `GET /api/charging-sessions/:id` and `PATCH /api/charging-sessions/:id` (with `?confirm=true`) using the existing core operations, answering 200 stored, 409 with the warnings and nothing changed, 422 with the field messages, 404 for an unknown charge; verify route tests for each answer, that a 409 changes nothing, that editing another value of a worked-out charge keeps it worked out, that changing an end level works the energy out again, that a typed energy makes it measured, that `null` works it out from the levels (and answers 422 beside the field when the levels are missing), and that the existing charging routes and the agent's correction tool are unaffected
 
 ## 2. Screens: the helper that turns a charge form into an edit
 
