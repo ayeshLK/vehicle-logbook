@@ -146,10 +146,22 @@ export const serviceRecordPatchSchema = z.strictObject({
   cost: costSchema.nullable().optional(),
 });
 
+/** What an edit can do to a visit's readings: correct some, add some, remove some. */
+export const readingChangesSchema = z.strictObject({
+  update: z.array(keyValuePatchSchema.extend({ id: z.string().min(1) })).max(200, "too many readings").optional(),
+  add: z.array(keyValueInputSchema).max(200, "too many readings").optional(),
+  remove: z.array(z.string().min(1)).max(200, "too many readings").optional(),
+});
+
+/** An edit made from the screens: the visit's changed fields, kept flat so a field's message names it plainly, and its readings. */
+export const serviceRecordEditSchema = serviceRecordPatchSchema.extend({ readings: readingChangesSchema.optional() });
+
 export type ServiceRecordInput = z.input<typeof serviceRecordInputSchema>;
 export type ServiceRecordPatch = z.input<typeof serviceRecordPatchSchema>;
 export type KeyValueInput = z.input<typeof keyValueInputSchema>;
 export type KeyValuePatch = z.input<typeof keyValuePatchSchema>;
+export type ReadingChanges = z.input<typeof readingChangesSchema>;
+export type ServiceRecordEdit = z.input<typeof serviceRecordEditSchema>;
 
 /** A record with everything that belongs to it. */
 export interface ServiceRecord extends ServiceRecordHead {
@@ -679,6 +691,58 @@ export function createServiceRecordService(deps: ServiceRecordServiceDeps) {
     },
   };
 
+  /** Corrects a visit inside the unit of work it is given. Every check runs again, and the linked odometer reading follows. */
+  async function updateIn(
+    repos: Repositories,
+    settings: Settings,
+    recordId: string,
+    changes: z.output<typeof serviceRecordPatchSchema>,
+    options: WriteOptions,
+  ): Promise<WriteResult<ServiceRecord>> {
+    const existing = await repos.serviceRecords.findHead(recordId);
+    if (!existing) throw new NotFoundError("Service record", recordId);
+    const vehicle = await requireVehicle(repos, existing.vehicleId);
+
+    const currentWorkTypes = await repos.workTypes.forRecord(recordId);
+    const workTypes: DraftWorkType[] =
+      changes.workTypes === undefined
+        ? currentWorkTypes.map((workType) => ({
+            kind: "existing",
+            workType,
+            nextDueOdometer: workType.nextDueOdometer,
+            nextDueDate: workType.nextDueDate,
+          }))
+        : settleNextDue(await chooseWorkTypes(repos, changes.workTypes), currentWorkTypes);
+
+    const draft: Draft = {
+      date: changes.date ?? existing.date,
+      odometer: changes.odometer ?? existing.odometer,
+      provider: changes.provider === undefined ? existing.provider : await canonicalProvider(repos, changes.provider),
+      workTypes,
+      socPercent: changes.socPercent === undefined ? existing.socPercent : changes.socPercent,
+      notes: changes.notes === undefined ? existing.notes : changes.notes === "" ? null : changes.notes,
+      jobNumber: changes.jobNumber === undefined ? existing.jobNumber : changes.jobNumber,
+      serviceAdvisor: changes.serviceAdvisor === undefined ? existing.serviceAdvisor : changes.serviceAdvisor,
+      technician: changes.technician === undefined ? existing.technician : changes.technician,
+      reportVin: changes.reportVin === undefined ? existing.reportVin : changes.reportVin,
+      costMinor:
+        changes.cost === undefined ? existing.costMinor : changes.cost === null ? null : amountToMinor(changes.cost.amount),
+      currency: changes.cost === undefined ? existing.currency : changes.cost === null ? null : changes.cost.currency,
+    };
+
+    const warnings = await collectWarnings(repos, settings, vehicle, draft, existing.id);
+    if (warnings.length > 0 && !options.confirm) return { status: "needs_confirmation", warnings };
+
+    const record = await persist(repos, settings, vehicle, draft, warnings, existing, []);
+    return { status: "stored", value: record, confirmedWarnings: warnings };
+  }
+
+  /** A reading must belong to the visit being edited, so an edit can never reach another visit's readings. */
+  async function requireReadingOf(repos: Repositories, recordId: string, keyValueId: string): Promise<void> {
+    const reading = await repos.keyValues.findById(keyValueId);
+    if (!reading || reading.serviceRecordId !== recordId) throw new NotFoundError("Key/value", keyValueId);
+  }
+
   return {
     keyValues,
     attachments,
@@ -752,46 +816,40 @@ export function createServiceRecordService(deps: ServiceRecordServiceDeps) {
     ): Promise<WriteResult<ServiceRecord>> {
       const parsed = serviceRecordPatchSchema.safeParse(patch);
       if (!parsed.success) throw validationErrorFrom(parsed.error);
-      const changes = parsed.data;
+      const settings = await deps.getSettings();
+      return deps.uow.run((repos) => updateIn(repos, settings, recordId, parsed.data, options));
+    },
 
+    /**
+     * Saves an edit made from the screens: the visit's changed fields and its readings together. Every check runs first and a warning is
+     * answered before anything is written; then everything is applied in one transaction, so a refused reading leaves the visit and all
+     * its readings exactly as they were.
+     */
+    async edit(recordId: string, edit: ServiceRecordEdit, options: WriteOptions = {}): Promise<WriteResult<ServiceRecord>> {
+      const parsed = serviceRecordEditSchema.safeParse(edit);
+      if (!parsed.success) throw validationErrorFrom(parsed.error);
+      const { readings, ...visit } = parsed.data;
       const settings = await deps.getSettings();
       return deps.uow.run(async (repos): Promise<WriteResult<ServiceRecord>> => {
-        const existing = await repos.serviceRecords.findHead(recordId);
-        if (!existing) throw new NotFoundError("Service record", recordId);
-        const vehicle = await requireVehicle(repos, existing.vehicleId);
+        let confirmedWarnings: Warning[] = [];
+        if (Object.keys(visit).length > 0) {
+          const result = await updateIn(repos, settings, recordId, visit, options);
+          if (result.status === "needs_confirmation") return result;
+          confirmedWarnings = result.confirmedWarnings;
+        } else if (!(await repos.serviceRecords.findHead(recordId))) {
+          throw new NotFoundError("Service record", recordId);
+        }
 
-        const currentWorkTypes = await repos.workTypes.forRecord(recordId);
-        const workTypes: DraftWorkType[] =
-          changes.workTypes === undefined
-            ? currentWorkTypes.map((workType) => ({
-                kind: "existing",
-                workType,
-                nextDueOdometer: workType.nextDueOdometer,
-                nextDueDate: workType.nextDueDate,
-              }))
-            : settleNextDue(await chooseWorkTypes(repos, changes.workTypes), currentWorkTypes);
-
-        const draft: Draft = {
-          date: changes.date ?? existing.date,
-          odometer: changes.odometer ?? existing.odometer,
-          provider: changes.provider === undefined ? existing.provider : await canonicalProvider(repos, changes.provider),
-          workTypes,
-          socPercent: changes.socPercent === undefined ? existing.socPercent : changes.socPercent,
-          notes: changes.notes === undefined ? existing.notes : changes.notes === "" ? null : changes.notes,
-          jobNumber: changes.jobNumber === undefined ? existing.jobNumber : changes.jobNumber,
-          serviceAdvisor: changes.serviceAdvisor === undefined ? existing.serviceAdvisor : changes.serviceAdvisor,
-          technician: changes.technician === undefined ? existing.technician : changes.technician,
-          reportVin: changes.reportVin === undefined ? existing.reportVin : changes.reportVin,
-          costMinor:
-            changes.cost === undefined ? existing.costMinor : changes.cost === null ? null : amountToMinor(changes.cost.amount),
-          currency: changes.cost === undefined ? existing.currency : changes.cost === null ? null : changes.cost.currency,
-        };
-
-        const warnings = await collectWarnings(repos, settings, vehicle, draft, existing.id);
-        if (warnings.length > 0 && !options.confirm) return { status: "needs_confirmation", warnings };
-
-        const record = await persist(repos, settings, vehicle, draft, warnings, existing, []);
-        return { status: "stored", value: record, confirmedWarnings: warnings };
+        for (const { id, ...patch } of readings?.update ?? []) {
+          await requireReadingOf(repos, recordId, id);
+          await updateKeyValueIn(repos, id, patch);
+        }
+        for (const input of readings?.add ?? []) await addKeyValueIn(repos, recordId, input);
+        for (const id of readings?.remove ?? []) {
+          await requireReadingOf(repos, recordId, id);
+          await removeKeyValueIn(repos, id);
+        }
+        return { status: "stored", value: await load(repos, recordId), confirmedWarnings };
       });
     },
 

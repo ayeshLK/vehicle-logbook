@@ -881,3 +881,187 @@ describe("editing a service record", () => {
     await expect(app.serviceRecords.update("nope", { provider: "X" })).rejects.toBeInstanceOf(NotFoundError);
   });
 });
+
+describe("editing a visit and its readings together (edit-service-record-in-ui)", () => {
+  const withReadings: Partial<ServiceRecordInput> = {
+    jobNumber: "J-1042",
+    cost: { amount: 120, currency: "LKR" },
+    keyValues: [
+      { key: "tread front left", value: "5.2", unit: "mm" },
+      { key: "tread front right", value: "5.1", unit: "mm" },
+    ],
+  };
+
+  it("changes a visit field and a reading in one go, and keeps the reading's previous value in its history", async () => {
+    const { app, vehicle } = await setup();
+    const saved = stored(await record(app, vehicle.id, withReadings));
+    const [left, right] = saved.keyValues;
+
+    app.setNow("2026-03-13T00:00:00.000Z");
+    const result = await app.serviceRecords.edit(saved.id, {
+      cost: { amount: 150, currency: "LKR" },
+      readings: { update: [{ id: left!.id, value: "5.0" }] },
+    });
+
+    const edited = stored(result);
+    expect(edited.costMinor).toBe(15000);
+    expect(edited.keyValues.find((k) => k.id === left!.id)).toMatchObject({ valueText: "5.0", valueNumber: 5 });
+    expect(edited.keyValues.find((k) => k.id === right!.id)?.valueText).toBe("5.1");
+    const history = await app.serviceRecords.keyValues.history(left!.id);
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ previousValueText: "5.2", newValueText: "5.0" });
+  });
+
+  it("adds a reading and removes another", async () => {
+    const { app, vehicle } = await setup();
+    const saved = stored(await record(app, vehicle.id, withReadings));
+    const [left] = saved.keyValues;
+
+    const edited = stored(
+      await app.serviceRecords.edit(saved.id, {
+        readings: { add: [{ key: "coolant level", value: "OK" }], remove: [left!.id] },
+      }),
+    );
+
+    expect(edited.keyValues.map((k) => k.key).sort()).toEqual(["coolant level", "tread front right"]);
+    await expect(app.serviceRecords.keyValues.history(left!.id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("asks for confirmation of a warning before changing anything, then applies the whole edit once confirmed", async () => {
+    const { app, vehicle } = await setup();
+    stored(await app.odometer.record(vehicle.id, { recordedAt: "2026-03-01T08:00:00Z", value: 20000 }));
+    const saved = stored(await record(app, vehicle.id, { ...withReadings, odometer: 25000 }));
+    const [left] = saved.keyValues;
+    const edit = { odometer: 15000, readings: { update: [{ id: left!.id, value: "4.0" }] } };
+
+    const asked = await app.serviceRecords.edit(saved.id, edit);
+    expect(codes(asked)).toEqual(["odometer_lower_than_previous"]);
+    const untouched = await app.serviceRecords.get(saved.id);
+    expect(untouched.odometer).toBe(25000);
+    expect(untouched.keyValues.find((k) => k.id === left!.id)?.valueText).toBe("5.2");
+    expect(await app.serviceRecords.keyValues.history(left!.id)).toEqual([]);
+
+    const confirmed = stored(await app.serviceRecords.edit(saved.id, edit, { confirm: true }));
+    expect(confirmed.odometer).toBe(15000);
+    expect(confirmed.confirmedDespiteWarning).toBe(true);
+    expect(confirmed.keyValues.find((k) => k.id === left!.id)?.valueText).toBe("4.0");
+  });
+
+  it("leaves the visit and every reading unchanged when one reading change is refused part-way through", async () => {
+    const { app, vehicle } = await setup();
+    const saved = stored(await record(app, vehicle.id, withReadings));
+    const [left] = saved.keyValues;
+
+    await expect(
+      app.serviceRecords.edit(saved.id, {
+        cost: { amount: 999, currency: "LKR" },
+        notes: "changed",
+        readings: {
+          add: [{ key: "coolant level", value: "OK" }],
+          update: [{ id: left!.id, value: "9.9" }, { id: "no-such-reading", value: "1" }],
+        },
+      }),
+    ).rejects.toBeInstanceOf(NotFoundError);
+
+    const after = await app.serviceRecords.get(saved.id);
+    expect(after.costMinor).toBe(12000);
+    expect(after.notes).toBeNull();
+    expect(after.keyValues.map((k) => [k.key, k.valueText])).toEqual([
+      ["tread front left", "5.2"],
+      ["tread front right", "5.1"],
+    ]);
+    expect(await app.serviceRecords.keyValues.history(left!.id)).toEqual([]);
+  });
+
+  it("refuses to touch another visit's readings, and changes nothing", async () => {
+    const { app, vehicle } = await setup();
+    const mine = stored(await record(app, vehicle.id, withReadings));
+    const other = stored(await record(app, vehicle.id, { date: "2026-04-01", odometer: 11000, keyValues: [{ key: "tread front left", value: "6.0" }] }));
+    const foreign = other.keyValues[0]!;
+
+    await expect(app.serviceRecords.edit(mine.id, { notes: "x", readings: { update: [{ id: foreign.id, value: "1" }] } })).rejects.toBeInstanceOf(NotFoundError);
+    await expect(app.serviceRecords.edit(mine.id, { readings: { remove: [foreign.id] } })).rejects.toBeInstanceOf(NotFoundError);
+
+    expect((await app.serviceRecords.get(other.id)).keyValues[0]?.valueText).toBe("6.0");
+    expect((await app.serviceRecords.get(mine.id)).notes).toBeNull();
+  });
+
+  it("does not flag a visit as a likely duplicate of itself", async () => {
+    const { app, vehicle } = await setup();
+    const saved = stored(await record(app, vehicle.id, { jobNumber: "J-1042" }));
+
+    const result = await app.serviceRecords.edit(saved.id, { jobNumber: "J-1042", provider: "Station X", date: "2026-03-12" });
+
+    expect(result.status).toBe("stored");
+    expect(codes(result)).toEqual([]);
+  });
+
+  it("still warns when an edit makes the visit a likely duplicate of another", async () => {
+    const { app, vehicle } = await setup();
+    stored(await record(app, vehicle.id, { jobNumber: "J-1042" }));
+    const second = stored(await record(app, vehicle.id, { date: "2026-04-01", odometer: 11000, jobNumber: "J-2000" }));
+
+    const result = await app.serviceRecords.edit(second.id, { date: "2026-03-12", jobNumber: "J-1042" });
+
+    expect(codes(result)).toContain("possible_duplicate_service");
+  });
+
+  it("makes the odometer history and the due items follow an edited visit", async () => {
+    const { app, vehicle } = await setup();
+    const saved = stored(await record(app, vehicle.id, { workTypes: [{ name: "service", nextDueOdometer: 20000 }] }));
+
+    stored(await app.serviceRecords.edit(saved.id, { odometer: 10500, workTypes: [{ name: "service", nextDueOdometer: 25000 }] }));
+
+    const history = await app.odometer.history(vehicle.id);
+    expect(history).toHaveLength(1);
+    expect(history[0]).toMatchObject({ value: 10500, origin: "service", originId: saved.id });
+    const due = (await app.due.list(vehicle.id)).items.find((i) => i.workTypeName === "service");
+    expect(due).toMatchObject({ nextDueOdometer: 25000, serviceRecordId: saved.id });
+  });
+
+  it("leaves attached documents, and the links from readings to them, as they are", async () => {
+    const { app, vehicle } = await setup();
+    const saved = stored(await record(app, vehicle.id, { keyValues: [{ key: "tread front left", value: "5.2" }] }));
+    const attachment = await app.serviceRecords.attachments.add(saved.id, { fileName: "r.pdf", mediaType: "application/pdf", bytes: pdf("report") });
+    const reading = saved.keyValues[0]!;
+    await app.serviceRecords.keyValues.update(reading.id, { attachmentId: attachment.id });
+
+    const edited = stored(
+      await app.serviceRecords.edit(saved.id, { cost: { amount: 10, currency: "LKR" }, readings: { update: [{ id: reading.id, value: "5.0" }] } }),
+    );
+
+    expect(edited.attachments.map((a) => a.id)).toEqual([attachment.id]);
+    expect(edited.keyValues[0]).toMatchObject({ valueText: "5.0", attachmentId: attachment.id });
+  });
+
+  it("adds no history entry and changes nothing when the edit has no real changes", async () => {
+    const { app, vehicle } = await setup();
+    const saved = stored(await record(app, vehicle.id, withReadings));
+    const [left] = saved.keyValues;
+
+    const empty = stored(await app.serviceRecords.edit(saved.id, {}));
+    const same = stored(await app.serviceRecords.edit(saved.id, { readings: { update: [{ id: left!.id, value: "5.2", unit: "mm" }] } }));
+
+    expect(empty.updatedAt).toBe(saved.updatedAt);
+    expect(same.keyValues.map((k) => k.valueText)).toEqual(["5.2", "5.1"]);
+    expect(await app.serviceRecords.keyValues.history(left!.id)).toEqual([]);
+  });
+
+  it("reports an unknown visit, even for an empty edit", async () => {
+    const { app } = await setup();
+    await expect(app.serviceRecords.edit("no-such-visit", {})).rejects.toBeInstanceOf(NotFoundError);
+    await expect(app.serviceRecords.edit("no-such-visit", { notes: "x" })).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it("names the field of an invalid value, plainly for visit fields and by position for readings, and saves nothing", async () => {
+    const { app, vehicle } = await setup();
+    const saved = stored(await record(app, vehicle.id, withReadings));
+    const [left] = saved.keyValues;
+
+    const visitIssues = await issuesOf(app.serviceRecords.edit(saved.id, { date: "not-a-date" }));
+    expect(visitIssues.map((i) => i.field)).toEqual(["date"]);
+    const readingIssues = await issuesOf(app.serviceRecords.edit(saved.id, { readings: { update: [{ id: left!.id, value: "" }] } }));
+    expect(readingIssues[0]?.field).toBe("readings.update.0.value");
+    expect((await app.serviceRecords.get(saved.id)).date).toBe("2026-03-12");
+  });
+});
