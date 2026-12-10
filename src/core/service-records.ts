@@ -449,111 +449,126 @@ export function createServiceRecordService(deps: ServiceRecordServiceDeps) {
     return load(repos, stored.id);
   }
 
+  // The three operations on a visit's readings. Each body runs inside a unit of work it is given, so a caller can combine them with
+  // other changes in one transaction; the public operations below wrap each in a unit of work of its own.
+
+  /** Adds a reading to an existing visit. */
+  async function addKeyValueIn(repos: Repositories, serviceRecordId: string, input: KeyValueInput): Promise<ServiceKeyValue> {
+    const parsed = keyValueInputSchema.safeParse(input);
+    if (!parsed.success) throw validationErrorFrom(parsed.error);
+    if (!(await repos.serviceRecords.findHead(serviceRecordId))) throw new NotFoundError("Service record", serviceRecordId);
+    const [key] = await canonicalKeys(repos, [parsed.data.key]);
+    await assertKeyValueUnit(repos, parsed.data.key, parseNumericValue(parsed.data.value), parsed.data.unit ?? null);
+    const now = deps.now();
+    const keyValue: ServiceKeyValue = {
+      id: deps.newId(),
+      serviceRecordId,
+      key: key ?? parsed.data.key,
+      valueText: parsed.data.value,
+      valueNumber: parseNumericValue(parsed.data.value),
+      unit: parsed.data.unit ?? null,
+      groupLabel: parsed.data.group ?? null,
+      phase: parsed.data.phase ?? null,
+      attachmentId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await repos.keyValues.insert(keyValue, await repos.keyValues.nextPosition(serviceRecordId));
+    const head = await repos.serviceRecords.findHead(serviceRecordId);
+    if (head) await syncKeyValueMeasurement({ repos, newId: deps.newId, now: deps.now }, head, keyValue);
+    return keyValue;
+  }
+
+  /**
+   * Corrects a reading. A changed value or unit keeps the previous one in the change history.
+   * A reading can be linked to an attachment of the same visit, or unlinked with null.
+   */
+  async function updateKeyValueIn(repos: Repositories, keyValueId: string, patch: KeyValuePatch): Promise<ServiceKeyValue> {
+    const parsed = keyValuePatchSchema.safeParse(patch);
+    if (!parsed.success) throw validationErrorFrom(parsed.error);
+    const changes = parsed.data;
+
+    const current = await repos.keyValues.findById(keyValueId);
+    if (!current) throw new NotFoundError("Key/value", keyValueId);
+
+    let attachmentId = current.attachmentId;
+    if (changes.attachmentId !== undefined) {
+      if (changes.attachmentId === null) {
+        attachmentId = null;
+      } else {
+        const attachment = await repos.attachments.findById(changes.attachmentId);
+        if (!attachment) throw new NotFoundError("Attachment", changes.attachmentId);
+        if (attachment.serviceRecordId !== current.serviceRecordId) {
+          throw new ConflictError("A detail can only be linked to an attachment of the same service record.");
+        }
+        attachmentId = attachment.id;
+      }
+    }
+
+    let key = current.key;
+    if (changes.key !== undefined) {
+      const [canonical] = await canonicalKeys(repos, [changes.key]);
+      key = canonical ?? changes.key;
+    }
+
+    const now = deps.now();
+    const valueText = changes.value ?? current.valueText;
+    const unit = changes.unit === undefined ? current.unit : changes.unit;
+    const updated: ServiceKeyValue = {
+      ...current,
+      key,
+      valueText,
+      valueNumber: parseNumericValue(valueText),
+      unit,
+      groupLabel: changes.group === undefined ? current.groupLabel : changes.group,
+      phase: changes.phase === undefined ? current.phase : changes.phase,
+      attachmentId,
+      updatedAt: now,
+    };
+
+    await assertKeyValueUnit(repos, key, updated.valueNumber, unit);
+
+    if (valueText !== current.valueText || unit !== current.unit) {
+      await repos.keyValues.insertChange({
+        id: deps.newId(),
+        keyValueId,
+        changedAt: now,
+        previousValueText: current.valueText,
+        previousUnit: current.unit,
+        newValueText: valueText,
+        newUnit: unit,
+      });
+    }
+    await repos.keyValues.update(updated);
+    const head = await repos.serviceRecords.findHead(updated.serviceRecordId);
+    if (head) await syncKeyValueMeasurement({ repos, newId: deps.newId, now: deps.now }, head, updated);
+    return updated;
+  }
+
+  /** Removes a reading, and the measurement that mirrors it. */
+  async function removeKeyValueIn(repos: Repositories, keyValueId: string): Promise<void> {
+    if (!(await repos.keyValues.findById(keyValueId))) throw new NotFoundError("Key/value", keyValueId);
+    // The measurement that mirrors the detail goes with it.
+    await removeMirroredMeasurement(repos, keyValueId);
+    await repos.keyValues.delete(keyValueId);
+  }
+
   const keyValues = {
     /** Adds a detail to an existing record. */
-    async add(serviceRecordId: string, input: KeyValueInput): Promise<ServiceKeyValue> {
-      const parsed = keyValueInputSchema.safeParse(input);
-      if (!parsed.success) throw validationErrorFrom(parsed.error);
-      return deps.uow.run(async (repos) => {
-        if (!(await repos.serviceRecords.findHead(serviceRecordId))) throw new NotFoundError("Service record", serviceRecordId);
-        const [key] = await canonicalKeys(repos, [parsed.data.key]);
-        await assertKeyValueUnit(repos, parsed.data.key, parseNumericValue(parsed.data.value), parsed.data.unit ?? null);
-        const now = deps.now();
-        const keyValue: ServiceKeyValue = {
-          id: deps.newId(),
-          serviceRecordId,
-          key: key ?? parsed.data.key,
-          valueText: parsed.data.value,
-          valueNumber: parseNumericValue(parsed.data.value),
-          unit: parsed.data.unit ?? null,
-          groupLabel: parsed.data.group ?? null,
-          phase: parsed.data.phase ?? null,
-          attachmentId: null,
-          createdAt: now,
-          updatedAt: now,
-        };
-        await repos.keyValues.insert(keyValue, await repos.keyValues.nextPosition(serviceRecordId));
-        const head = await repos.serviceRecords.findHead(serviceRecordId);
-        if (head) await syncKeyValueMeasurement({ repos, newId: deps.newId, now: deps.now }, head, keyValue);
-        return keyValue;
-      });
+    add(serviceRecordId: string, input: KeyValueInput): Promise<ServiceKeyValue> {
+      return deps.uow.run((repos) => addKeyValueIn(repos, serviceRecordId, input));
     },
 
     /**
      * Corrects a detail. A changed value or unit keeps the previous one in the change history.
      * A detail can be linked to an attachment of the same record, or unlinked with null.
      */
-    async update(keyValueId: string, patch: KeyValuePatch): Promise<ServiceKeyValue> {
-      const parsed = keyValuePatchSchema.safeParse(patch);
-      if (!parsed.success) throw validationErrorFrom(parsed.error);
-      const changes = parsed.data;
-
-      return deps.uow.run(async (repos) => {
-        const current = await repos.keyValues.findById(keyValueId);
-        if (!current) throw new NotFoundError("Key/value", keyValueId);
-
-        let attachmentId = current.attachmentId;
-        if (changes.attachmentId !== undefined) {
-          if (changes.attachmentId === null) {
-            attachmentId = null;
-          } else {
-            const attachment = await repos.attachments.findById(changes.attachmentId);
-            if (!attachment) throw new NotFoundError("Attachment", changes.attachmentId);
-            if (attachment.serviceRecordId !== current.serviceRecordId) {
-              throw new ConflictError("A detail can only be linked to an attachment of the same service record.");
-            }
-            attachmentId = attachment.id;
-          }
-        }
-
-        let key = current.key;
-        if (changes.key !== undefined) {
-          const [canonical] = await canonicalKeys(repos, [changes.key]);
-          key = canonical ?? changes.key;
-        }
-
-        const now = deps.now();
-        const valueText = changes.value ?? current.valueText;
-        const unit = changes.unit === undefined ? current.unit : changes.unit;
-        const updated: ServiceKeyValue = {
-          ...current,
-          key,
-          valueText,
-          valueNumber: parseNumericValue(valueText),
-          unit,
-          groupLabel: changes.group === undefined ? current.groupLabel : changes.group,
-          phase: changes.phase === undefined ? current.phase : changes.phase,
-          attachmentId,
-          updatedAt: now,
-        };
-
-        await assertKeyValueUnit(repos, key, updated.valueNumber, unit);
-
-        if (valueText !== current.valueText || unit !== current.unit) {
-          await repos.keyValues.insertChange({
-            id: deps.newId(),
-            keyValueId,
-            changedAt: now,
-            previousValueText: current.valueText,
-            previousUnit: current.unit,
-            newValueText: valueText,
-            newUnit: unit,
-          });
-        }
-        await repos.keyValues.update(updated);
-        const head = await repos.serviceRecords.findHead(updated.serviceRecordId);
-        if (head) await syncKeyValueMeasurement({ repos, newId: deps.newId, now: deps.now }, head, updated);
-        return updated;
-      });
+    update(keyValueId: string, patch: KeyValuePatch): Promise<ServiceKeyValue> {
+      return deps.uow.run((repos) => updateKeyValueIn(repos, keyValueId, patch));
     },
 
     async remove(keyValueId: string): Promise<void> {
-      await deps.uow.run(async (repos) => {
-        if (!(await repos.keyValues.findById(keyValueId))) throw new NotFoundError("Key/value", keyValueId);
-        // The measurement that mirrors the detail goes with it.
-        await removeMirroredMeasurement(repos, keyValueId);
-        await repos.keyValues.delete(keyValueId);
-      });
+      await deps.uow.run((repos) => removeKeyValueIn(repos, keyValueId));
     },
 
     /** Earlier values of a detail, oldest first. */
