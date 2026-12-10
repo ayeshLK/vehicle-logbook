@@ -7,7 +7,7 @@
 
 ## 2. API: save an edit
 
-- [ ] 2.1 Add `PATCH /api/service-records/:id` (with `?confirm=true`) answering like recording: 200 stored, 409 needs confirmation with the warnings, 422 invalid with the field messages, 404 unknown visit; verify route tests for each answer, that a 409 changes nothing, and that the existing service-record routes and the agent's correction tool are unaffected
+- [x] 2.1 Add `PATCH /api/service-records/:id` (with `?confirm=true`) answering like recording: 200 stored, 409 needs confirmation with the warnings, 422 invalid with the field messages, 404 unknown visit; verify route tests for each answer, that a 409 changes nothing, and that the existing service-record routes and the agent's correction tool are unaffected
 
 ## 3. Screens: edit a visit
 

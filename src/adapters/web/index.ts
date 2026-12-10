@@ -351,6 +351,18 @@ export function createWebApp(app: App): Hono {
 
   api.get("/service-records/:id", async (c) => c.json(await app.serviceRecords.get(c.req.param("id"))));
 
+  /**
+   * Saves an edit made from the screens: the visit's changed fields and its readings, together, or not at all.
+   * Answers like recording does: 200 stored, 409 with the warnings (nothing changed; repeat with ?confirm=true to accept
+   * them), 422 with the field messages, 404 for an unknown visit.
+   */
+  api.patch("/service-records/:id", async (c) => {
+    const result = await app.serviceRecords.edit(c.req.param("id"), (await jsonBody(c)) as never, {
+      confirm: c.req.query("confirm") === "true",
+    });
+    return result.status === "stored" ? c.json(result, 200) : c.json(result, 409);
+  });
+
   api.delete("/service-records/:id", async (c) => {
     const choice = c.req.query("attachments");
     await app.serviceRecords.delete(c.req.param("id"), {

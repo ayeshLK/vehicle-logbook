@@ -309,6 +309,56 @@ describe("service records over HTTP", () => {
     expect(invalid.json!["issues"].map((i: { field: string }) => i.field).sort()).toEqual(["odometer", "provider", "workTypes"]);
   });
 
+  it("saves an edit of a visit and its readings together with a 200", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app);
+    const created = (await call(web, "POST", `/api/vehicles/${vehicle.id}/service-records`, visit)).json!["value"];
+    const coolant = created.keyValues.find((k: { key: string }) => k.key === "coolant level");
+
+    const edited = await call(web, "PATCH", `/api/service-records/${created.id}`, {
+      cost: { amount: 20000, currency: "LKR" },
+      readings: { update: [{ id: coolant.id, value: "Low" }], add: [{ key: "tread front left", value: "5.0", unit: "mm" }] },
+    });
+
+    expect(edited.status).toBe(200);
+    expect(edited.json).toMatchObject({ status: "stored", value: { id: created.id, costMinor: 2000000 } });
+    const fetched = (await call(web, "GET", `/api/service-records/${created.id}`)).json!;
+    expect(fetched["costMinor"]).toBe(2000000);
+    expect(fetched["keyValues"].find((k: { key: string }) => k.key === "coolant level").valueText).toBe("Low");
+    expect(fetched["keyValues"]).toHaveLength(4);
+  });
+
+  it("holds a doubtful edit for confirmation with a 409 and changes nothing, then saves it with ?confirm=true", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app);
+    stored(await app.odometer.record(vehicle.id, { recordedAt: "2026-03-01T08:00:00Z", value: 20000 }));
+    const created = (await call(web, "POST", `/api/vehicles/${vehicle.id}/service-records`, { ...visit, odometer: 20500, workTypes: ["service"] })).json!["value"];
+
+    const held = await call(web, "PATCH", `/api/service-records/${created.id}`, { odometer: 15000, notes: "changed" });
+    expect(held).toMatchObject({ status: 409, json: { status: "needs_confirmation" } });
+    expect(held.json!["warnings"].map((w: { code: string }) => w.code)).toEqual(["odometer_lower_than_previous"]);
+    const untouched = (await call(web, "GET", `/api/service-records/${created.id}`)).json!;
+    expect(untouched["odometer"]).toBe(20500);
+    expect(untouched["notes"]).toBe("Wiper fluid topped up.");
+
+    const saved = await call(web, "PATCH", `/api/service-records/${created.id}?confirm=true`, { odometer: 15000, notes: "changed" });
+    expect(saved.status).toBe(200);
+    expect(saved.json).toMatchObject({ status: "stored", value: { odometer: 15000, notes: "changed" } });
+  });
+
+  it("names the invalid fields of an edit in a 422 and reports an unknown visit with a 404", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app);
+    const created = (await call(web, "POST", `/api/vehicles/${vehicle.id}/service-records`, visit)).json!["value"];
+
+    const invalid = await call(web, "PATCH", `/api/service-records/${created.id}`, { date: "not-a-date", odometer: -5 });
+    expect(invalid.status).toBe(422);
+    expect(invalid.json!["issues"].map((i: { field: string }) => i.field).sort()).toEqual(["date", "odometer"]);
+    expect((await call(web, "GET", `/api/service-records/${created.id}`)).json!["date"]).toBe("2026-03-12");
+
+    expect((await call(web, "PATCH", "/api/service-records/no-such-visit", { notes: "x" })).status).toBe(404);
+  });
+
   it("offers providers, keys and work types as suggestions", async () => {
     const { app, web } = await setup();
     const vehicle = await registerVehicle(app);
