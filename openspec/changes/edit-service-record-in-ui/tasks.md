@@ -27,4 +27,4 @@
 ## Workflow follow-up
 
 - Open a pull request, merge it and archive the change, which adds the new requirements to the `service-records` specification.
-- Later, separate changes: delete a visit from the screens, edit charges and weekly checks, show a reading's history, and add or remove documents while editing.
+- Later, separate changes: audit changes made from the screens (this edit included), delete a visit from the screens, edit charges and weekly checks, show a reading's history, and add or remove documents while editing.

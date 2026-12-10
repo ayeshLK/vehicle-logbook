@@ -29,7 +29,7 @@ Each of the three reading operations, and the visit update, runs in its own unit
 
 **D5. Work types are sent as the full list when they changed.** The core already treats the list as the new set and keeps next-due values for types that stay; the form fills them in from the saved visit so unchanged types keep their next-due values.
 
-**D6. No audit entry and no history on screen.** The audit records what an agent changed; the owner's own recording is not audited, and neither is their edit. A reading's previous values are stored as the specification requires, and showing them is left for later.
+**D6. No audit entry in this change, and no history on screen.** The audit today records only what an agent changed, and its entry is written as a separate step after the change. Auditing changes made from the screens, this edit included, is planned as its own change (`audit-screen-changes`), which will decide where entries are written and shown; this edit does not need to change when that arrives, because it goes through the same core operation. A reading's previous values are stored as the specification requires, and showing them is left for later.
 
 **D7. No locking.** There is one owner, so there is no optimistic locking: the last save wins, softened by D4 (only changed fields are sent).
 

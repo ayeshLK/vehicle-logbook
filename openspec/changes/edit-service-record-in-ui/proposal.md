@@ -13,7 +13,7 @@ A saved service visit cannot be corrected from the screens. The Service screen l
 - The odometer history, what is due and the analytics follow an edit automatically, because they are worked out from the records.
 - Documents attached to a visit are left exactly as they are; adding or removing documents is not part of an edit here.
 
-Out of scope: deleting a visit from the screens, editing charges and weekly checks, showing a reading's history on screen, and adding documents while editing. These are separate changes.
+Out of scope: deleting a visit from the screens, editing charges and weekly checks, showing a reading's history on screen, adding documents while editing, and auditing changes made from the screens (planned as its own change, which will cover this edit). These are separate changes.
 
 ## Capabilities
 
