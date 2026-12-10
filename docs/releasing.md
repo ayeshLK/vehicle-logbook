@@ -6,9 +6,12 @@
 
 - **Build and test:** type checks (server and screens), the server and screen builds, the licence-header check and the whole test suite, on
   the Node version in `.nvmrc`.
-- **Container image:** starts the real stack from `docker-compose-dev.yml` (built from the change) with `docker compose up --wait` (the logbook and Caddy), checks the health endpoint over HTTP
-  and HTTPS, and checks the logbook runs as a non-root user. On pushes to `main` it also builds the image for Intel/AMD and ARM, so an ARM
-  build problem shows up before a release needs it.
+- **Container image:** starts the real stack from `docker-compose-dev.yml` (built from the change) with `docker compose up --wait` (the logbook and
+  Caddy) and runs `scripts/check-stack.sh` against it. That script checks the stack the way a user meets it, over TLS only: just the TLS port is
+  published, the certificate verifies with the root exported from Caddy and is rejected without it, an unlisted name is refused, the logbook
+  runs as a non-root user with no way out to the internet and passes its own integrity check, and the agent endpoint works with certificate
+  checking on and refuses a call without a token. You can run the same script against your own stack. On pushes to `main` it also builds
+  the image for Intel/AMD and ARM, so an ARM build problem shows up before a release needs it.
 - **Pull request title:** must follow the commit style below.
 
 ## Commit style
@@ -43,8 +46,7 @@ Merge pull requests by **squash**, so the pull request title (checked by CI) is 
    build provenance attached.
 
 4. Finally it **checks the published image**: pulls it (not a rebuild), confirms the version tags list both platforms, starts it through
-   `docker-compose.yml` from the release's own tag on a Linux/Intel runner, and checks it answers over HTTP and HTTPS, runs as a non-root
-   user and passes the integrity check. If this fails, the image is already public; fix forward with a new release, or take the version
+   `docker-compose.yml` from the release's own tag on a Linux/Intel runner, and runs the same `scripts/check-stack.sh` over TLS. If this fails, the image is already public; fix forward with a new release, or take the version
    down from the package page.
 
 Nothing is published until you merge the release pull request.

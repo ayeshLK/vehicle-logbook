@@ -48,6 +48,7 @@ export function headerFor(extension: string): string | null {
       return `/*\n${LINES.map((l) => (l === "" ? " *" : ` * ${l}`)).join("\n")}\n */\n`;
     case ".yml":
     case ".yaml":
+    case ".sh":
     case ".dockerfile":
       return `${LINES.map((l) => (l === "" ? "#" : `# ${l}`)).join("\n")}\n`;
     case ".html":

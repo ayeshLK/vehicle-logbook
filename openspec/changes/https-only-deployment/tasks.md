@@ -33,7 +33,7 @@
 
 - [ ] 6.1 Rewrite the start section of docs/docker.md and the Docker quick start in README.md around `https://logbook.home.arpa`: the hosts entry for macOS, Linux and Windows, how other devices get the name (router DNS or their own hosts entry), exporting the root and checking its fingerprint, and a troubleshooting note that a `404 page not found` from another server on the TLS port means something else owns that port (for example a container runtime's own ingress on 443); verify by following it on this machine from a stack with no existing trust
 - [ ] 6.2 Label the non-Docker runs (`npm start`, the demo, the dev server) as plain HTTP for development, bound to loopback, in README.md and docs/usage.md; verify a search for the old plain address finds only development contexts and that a direct run listens on 127.0.0.1 only
-- [ ] 6.3 Update docs/releasing.md and docs/docker.md "What has been tested" to match, and verify no document still tells a user to use the removed plain port
+- [x] 6.3 Update docs/releasing.md and docs/docker.md "What has been tested" to match, and verify no document still tells a user to use the removed plain port
 
 ## 7. CI and release checks
 
