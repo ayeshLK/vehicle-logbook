@@ -12,12 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { get, write } from "./api";
 import { formatDate, formatDistance, formatMoney, numberOrUndefined } from "./format";
 import type { FieldIssue, ServiceRecord, ServiceSuggestions, Vehicle, Warning } from "./types";
 import { Card, Input, OtherIssues, Segmented, SuccessMark, Textarea, WarningsPanel, issueFor } from "./ui";
-import type { Row, SelectedType, VisitFields } from "./serviceEdit";
+import { buildEdit, formFromRecord, isEmptyEdit, rowForIssue, type BuiltEdit, type Row, type SelectedType, type VisitFields } from "./serviceEdit";
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -80,11 +80,18 @@ async function uploadFile(recordId: string, file: File): Promise<string | null> 
   }
 }
 
-export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; onDone: () => void; onHistory: () => void }) {
-  const [visit, setVisit] = useState(emptyVisit);
-  const [types, setTypes] = useState<SelectedType[]>([]);
+/**
+ * Records a new visit, or, when given a saved one (`existing`), edits it: the same form, filled with the visit's values, saving only what
+ * changed. Documents are not changed in an edit.
+ */
+export function ServiceForm({ vehicle, existing, onDone, onHistory }: { vehicle: Vehicle; existing?: ServiceRecord | undefined; onDone: () => void; onHistory: () => void }) {
+  const editing = existing !== undefined;
+  const [initial] = useState(() => (existing ? formFromRecord(existing, localStorage.getItem("currency") ?? "LKR") : null));
+  const built = useRef<BuiltEdit | null>(null);
+  const [visit, setVisit] = useState<VisitFields>(() => initial?.visit ?? emptyVisit());
+  const [types, setTypes] = useState<SelectedType[]>(() => initial?.types ?? []);
   const [customType, setCustomType] = useState("");
-  const [rows, setRows] = useState<Row[]>([]);
+  const [rows, setRows] = useState<Row[]>(() => initial?.rows ?? []);
   const [files, setFiles] = useState<File[]>([]);
   const [suggestions, setSuggestions] = useState<ServiceSuggestions>({ providers: [], keys: [], workTypes: [] });
   const [issues, setIssues] = useState<FieldIssue[]>([]);
@@ -92,7 +99,7 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
   const [saved, setSaved] = useState<{ record: ServiceRecord; uploads: UploadResult[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [nextRow, setNextRow] = useState(1);
+  const [nextRow, setNextRow] = useState(() => initial?.nextRow ?? 1);
 
   useEffect(() => {
     get<ServiceSuggestions>("/service-suggestions?q=").then(setSuggestions).catch(() => undefined);
@@ -181,7 +188,40 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
     };
   }
 
+  /** Saves an edit: only what changed goes to the server, which applies it completely or not at all. */
+  async function saveEdit(confirm: boolean) {
+    if (!existing) return;
+    const next = buildEdit(existing, visit, types, rows);
+    built.current = next;
+    if (isEmptyEdit(next.edit)) {
+      setFailure("Nothing has been changed, so there is nothing to save.");
+      return;
+    }
+    setBusy(true);
+    setFailure(null);
+    try {
+      const outcome = await write<ServiceRecord>("PATCH", `/service-records/${existing.id}`, next.edit, confirm);
+      if (outcome.kind === "needs_confirmation") {
+        setWarnings(outcome.warnings);
+        setIssues([]);
+      } else if (outcome.kind === "invalid") {
+        setWarnings(null);
+        setIssues(outcome.issues);
+      } else {
+        localStorage.setItem("currency", visit.currency);
+        setSaved({ record: outcome.value, uploads: [] });
+        setWarnings(null);
+        setIssues([]);
+      }
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save(confirm: boolean) {
+    if (editing) return saveEdit(confirm);
     if (oversized.length > 0) {
       setFailure(`${oversized.map((f) => f.name).join(", ")} ${oversized.length === 1 ? "is" : "are"} over the 20 MB limit. Remove ${oversized.length === 1 ? "it" : "them"} to continue.`);
       return;
@@ -218,6 +258,30 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
   }
 
   // ---- saved ----
+
+  if (saved && editing) {
+    const { record } = saved;
+    return (
+      <Card title="Service updated">
+        <div className="banner banner-success" role="status">
+          <SuccessMark />
+          <p>
+            <strong>{record.workTypes.map((w) => w.name).join(", ")}</strong> at {record.provider} on {formatDate(record.date)}, odometer{" "}
+            {formatDistance(record.odometer, vehicle.distanceUnit)}
+            {record.costMinor !== null && record.currency ? `, ${formatMoney(record.costMinor, record.currency)}` : ""}. Your changes are saved.
+          </p>
+        </div>
+        <div className="actions">
+          <button type="button" onClick={onHistory}>
+            View service history
+          </button>
+          <button type="button" className="secondary" onClick={onDone}>
+            Back to home
+          </button>
+        </div>
+      </Card>
+    );
+  }
 
   if (saved) {
     const { record, uploads } = saved;
@@ -266,16 +330,28 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
 
   // ---- form ----
 
-  const rowIssue = (index: number, field: string) => issueFor(issues, `keyValues.${index}.${field}`);
+  // A new visit's messages name readings by position; an edit's name the changed or added reading, which the helper maps back to its row.
+  const rowIssue = (row: Row, index: number, field: string) => {
+    if (!editing) return issueFor(issues, `keyValues.${index}.${field}`);
+    const hit = issues.find((i) => {
+      const at = built.current ? rowForIssue(i.field, built.current) : null;
+      return at !== null && at.rowId === row.id && at.box === field;
+    });
+    return hit?.message;
+  };
   const shown = ["date", "odometer", "provider", "workTypes", "jobNumber", "serviceAdvisor", "technician", "reportVin", "socPercent", "cost", "notes"];
-  const otherShown = (field: string) => shown.includes(field) || field.startsWith("keyValues.") || field.startsWith("workTypes.") || field.startsWith("cost.");
+  const otherShown = (field: string) => shown.includes(field) || field.startsWith("keyValues.") || field.startsWith("readings.") || field.startsWith("workTypes.") || field.startsWith("cost.");
 
   return (
     <form className="card form" onSubmit={submit} noValidate>
       <header>
-        <h2>Record a service</h2>
+        <h2>{editing ? "Edit service visit" : "Record a service"}</h2>
       </header>
-      <p className="muted">One visit can cover several jobs, such as a service and a wheel alignment. Everything except the date, odometer, station and what was done is optional.</p>
+      {editing ? (
+        <p className="muted">Change what is wrong and save. Only what you change is saved. The documents attached to this visit are not changed here.</p>
+      ) : (
+        <p className="muted">One visit can cover several jobs, such as a service and a wheel alignment. Everything except the date, odometer, station and what was done is optional.</p>
+      )}
 
       <datalist id="providers">{suggestions.providers.map((p) => <option key={p} value={p} />)}</datalist>
       <datalist id="keys">{suggestions.keys.map((k) => <option key={k} value={k} />)}</datalist>
@@ -348,16 +424,16 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
           {rows.map((r, index) => (
             <div key={r.id} className="kv-row">
               <div className="kv-main">
-                <Input label="Reading" value={r.key} onChange={(v) => updateRow(r.id, { key: v })} list="keys" placeholder="tread front left" error={rowIssue(index, "key")} />
-                <Input label="Value" value={r.value} onChange={(v) => updateRow(r.id, { value: v })} placeholder="5.2 or OK" error={rowIssue(index, "value")} />
-                <Input label="Unit" value={r.unit} onChange={(v) => updateRow(r.id, { unit: v })} placeholder="mm" error={rowIssue(index, "unit")} />
+                <Input label="Reading" value={r.key} onChange={(v) => updateRow(r.id, { key: v })} list="keys" placeholder="tread front left" error={rowIssue(r, index, "key")} />
+                <Input label="Value" value={r.value} onChange={(v) => updateRow(r.id, { value: v })} placeholder="5.2 or OK" error={rowIssue(r, index, "value")} />
+                <Input label="Unit" value={r.unit} onChange={(v) => updateRow(r.id, { unit: v })} placeholder="mm" error={rowIssue(r, index, "unit")} />
                 <button type="button" className="icon-button" aria-label={`Remove reading ${r.key || index + 1}`} onClick={() => removeRow(r.id)}>
                   ×
                 </button>
               </div>
               {r.more ? (
                 <div className="kv-more">
-                  <Input label="Group" value={r.group} onChange={(v) => updateRow(r.id, { group: v })} placeholder="wheel alignment" error={rowIssue(index, "group")} />
+                  <Input label="Group" value={r.group} onChange={(v) => updateRow(r.id, { group: v })} placeholder="wheel alignment" error={rowIssue(r, index, "group")} />
                   <Segmented
                     label="Before or after"
                     value={r.phase}
@@ -367,7 +443,7 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
                       { value: "before", label: "Before" },
                       { value: "after", label: "After" },
                     ]}
-                    error={rowIssue(index, "phase")}
+                    error={rowIssue(r, index, "phase")}
                   />
                 </div>
               ) : (
@@ -386,6 +462,8 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
       <section className="form-section" aria-labelledby="notes-heading">
         <h3 id="notes-heading">Notes and documents</h3>
         <Textarea label="Notes" value={visit.notes} onChange={set("notes")} error={issueFor(issues, "notes")} placeholder="Coolant OK, topped up wiper fluid, rear brakes to check next visit…" hint="Saved exactly as you write them." />
+        {editing ? null : (
+          <>
         <label className="dropzone">
           <strong>Attach the garage's documents</strong>
           <span className="muted small">PDF or photos (JPEG, PNG, HEIC), up to 20 MB each. Click to choose files.</span>
@@ -412,6 +490,8 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
             ))}
           </ul>
         ) : null}
+          </>
+        )}
       </section>
 
       <OtherIssues issues={issues.filter((i) => !otherShown(i.field))} shown={[]} />
@@ -425,8 +505,13 @@ export function ServiceForm({ vehicle, onDone, onHistory }: { vehicle: Vehicle; 
       ) : (
         <div className="actions">
           <button type="submit" disabled={busy}>
-            {busy ? (files.length > 0 ? "Saving and attaching…" : "Saving…") : "Save service"}
+            {editing ? (busy ? "Saving…" : "Save changes") : busy ? (files.length > 0 ? "Saving and attaching…" : "Saving…") : "Save service"}
           </button>
+          {editing ? (
+            <button type="button" className="secondary" onClick={onHistory} disabled={busy}>
+              Cancel
+            </button>
+          ) : null}
         </div>
       )}
     </form>
