@@ -31,7 +31,7 @@
 
 ## 6. Documentation
 
-- [ ] 6.1 Rewrite the start section of docs/docker.md and the Docker quick start in README.md around `https://logbook.home.arpa`: the hosts entry for macOS, Linux and Windows, how other devices get the name (router DNS or their own hosts entry), exporting the root and checking its fingerprint, and a troubleshooting note that a `404 page not found` from another server on the TLS port means something else owns that port (for example a container runtime's own ingress on 443); verify by following it on this machine from a stack with no existing trust
+- [x] 6.1 Rewrite the start section of docs/docker.md and the Docker quick start in README.md around `https://logbook.home.arpa`: the hosts entry for macOS, Linux and Windows, how other devices get the name (router DNS or their own hosts entry), exporting the root and checking its fingerprint, and a troubleshooting note that a `404 page not found` from another server on the TLS port means something else owns that port (for example a container runtime's own ingress on 443); verify by following it on this machine from a stack with no existing trust (Done on the owner's Mac through the hosts entry, starting the stack, exporting the root and comparing fingerprints; installing the root in a browser or keychain was left out on purpose, see 8.3.)
 - [x] 6.2 Label the non-Docker runs (`npm start`, the demo, the dev server) as plain HTTP for development, bound to loopback, in README.md and docs/usage.md; verify a search for the old plain address finds only development contexts and that a direct run listens on 127.0.0.1 only
 - [x] 6.3 Update docs/releasing.md and docs/docker.md "What has been tested" to match, and verify no document still tells a user to use the removed plain port
 
@@ -43,8 +43,9 @@
 
 ## 8. End-to-end check
 
-- [ ] 8.1 On a clean browser profile, follow the finished guide start to finish (hosts entry, start the stack, trust the root, open `https://logbook.home.arpa`) and verify the logbook loads with no warning; then connect the owner's real agent host over TLS and verify a call succeeds
+- [x] 8.1 Follow the finished guide on this machine (hosts entry, start the stack, export the root), then connect the owner's real agent hosts over TLS and verify a call succeeds (Done with Claude Code and Codex; the browser-trust half of the original task moved to 8.3.)
 - [x] 8.2 Run the full test suite, type checks, licence check and `openspec validate https-only-deployment --strict`, and verify all pass
+- [ ] 8.3 Install the exported root in a browser (or the owner's keychain) and verify `https://logbook.home.arpa:8443` loads with no warning and the padlock names the Caddy authority as issuer. Deferred by the owner on 2026-12-10 as a minor detail for now; the "A new device" scenario in the spec covers it, so this stays open
 
 ## Workflow follow-up
 
