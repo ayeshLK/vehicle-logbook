@@ -15,6 +15,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { get, write } from "./api";
 import { formatDateTime, formatDistance, formatKwh, formatMoney, formatNumber, inputToIso, nowForInput, numberOrUndefined } from "./format";
+import { buildChargeEdit, isEmptyChargeEdit, isWorkedOut, valuesFromSession, type ChargeValues } from "./chargeEdit";
 import type { ChargingSession, ChargingSource, FieldIssue, Reading, Vehicle, Warning } from "./types";
 import { Card, Input, OtherIssues, Segmented, SuccessMark, WarningsPanel, issueFor } from "./ui";
 
@@ -23,7 +24,7 @@ const SHOWN = [
   "sourceName", "startSocPercent", "endSocPercent", "cost", "peakPowerKw", "temperatureC",
 ];
 
-const empty = () => ({
+const empty = (): ChargeValues => ({
   startedAt: nowForInput(),
   durationMinutes: "",
   chargerEnergyKwh: "",
@@ -40,8 +41,13 @@ const empty = () => ({
   temperatureC: "",
 });
 
-export function ChargeForm({ vehicle, onDone }: { vehicle: Vehicle; onDone: () => void }) {
-  const [values, setValues] = useState(empty);
+/**
+ * Logs a new charge, or, when given a saved one (`existing`), edits it: the same form, filled with the charge's values, saving only
+ * what changed.
+ */
+export function ChargeForm({ vehicle, existing, onDone, onHistory }: { vehicle: Vehicle; existing?: ChargingSession | undefined; onDone: () => void; onHistory?: (() => void) | undefined }) {
+  const editing = existing !== undefined;
+  const [values, setValues] = useState<ChargeValues>(() => (existing ? valuesFromSession(existing, localStorage.getItem("currency") ?? "LKR") : empty()));
   const [sources, setSources] = useState<ChargingSource[]>([]);
   const [latest, setLatest] = useState<Reading | null>(null);
   const [issues, setIssues] = useState<FieldIssue[]>([]);
@@ -49,7 +55,8 @@ export function ChargeForm({ vehicle, onDone }: { vehicle: Vehicle; onDone: () =
   const [saved, setSaved] = useState<ChargingSession | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const [more, setMore] = useState(false);
+  // An edit shows every detail, including the cost and the energy into the battery.
+  const [more, setMore] = useState(editing);
 
   useEffect(() => {
     get<ChargingSource[]>("/charging-sources/suggest?q=").then(setSources).catch(() => setSources([]));
@@ -120,7 +127,40 @@ export function ChargeForm({ vehicle, onDone }: { vehicle: Vehicle; onDone: () =
     };
   }
 
+  /** Saves an edit: only what changed goes to the server. */
+  async function saveEdit(confirm: boolean) {
+    if (!existing) return;
+    const edit = buildChargeEdit(existing, values);
+    if (isEmptyChargeEdit(edit)) {
+      setFailure("Nothing has been changed, so there is nothing to save.");
+      return;
+    }
+    setBusy(true);
+    setFailure(null);
+    try {
+      const outcome = await write<ChargingSession>("PATCH", `/charging-sessions/${existing.id}`, edit, confirm);
+      if (outcome.kind === "stored") {
+        localStorage.setItem("currency", values.currency);
+        setSaved(outcome.value);
+        setWarnings(null);
+        setIssues([]);
+      } else if (outcome.kind === "needs_confirmation") {
+        setWarnings(outcome.warnings);
+        setIssues([]);
+      } else {
+        setWarnings(null);
+        setIssues(outcome.issues);
+        setMore(true);
+      }
+    } catch (error) {
+      setFailure(error instanceof Error ? error.message : "Something went wrong.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function save(confirm: boolean) {
+    if (editing) return saveEdit(confirm);
     setBusy(true);
     setFailure(null);
     try {
@@ -149,6 +189,33 @@ export function ChargeForm({ vehicle, onDone }: { vehicle: Vehicle; onDone: () =
   function submit(event: FormEvent) {
     event.preventDefault();
     void save(false);
+  }
+
+  if (saved && editing) {
+    return (
+      <Card title="Charge updated">
+        <div className="banner banner-success" role="status">
+          <SuccessMark />
+          <p>
+            <strong>{formatKwh(saved.chargerEnergyWh)}</strong> from the charger (
+            {saved.batteryEnergyBasis === "from_battery_level"
+              ? `about ${formatKwh(saved.batteryEnergyWh)} into the battery, from the battery levels`
+              : `${formatKwh(saved.batteryEnergyWh)} into the battery`}
+            )
+            {saved.sourceName ? ` at ${saved.sourceName}` : ""} on {formatDateTime(saved.startedAt)}, odometer {formatDistance(saved.odometer, vehicle.distanceUnit)}
+            {saved.costMinor !== null && saved.currency ? `, ${formatMoney(saved.costMinor, saved.currency)}` : ""}. Your changes are saved.
+          </p>
+        </div>
+        <div className="actions">
+          <button type="button" onClick={onHistory ?? onDone}>
+            View all charges
+          </button>
+          <button type="button" className="secondary" onClick={onDone}>
+            Back to home
+          </button>
+        </div>
+      </Card>
+    );
   }
 
   if (saved) {
@@ -181,12 +248,16 @@ export function ChargeForm({ vehicle, onDone }: { vehicle: Vehicle; onDone: () =
   return (
     <form className="card form" onSubmit={submit} noValidate>
       <header>
-        <h2>Log a charge</h2>
+        <h2>{editing ? "Edit charge" : "Log a charge"}</h2>
       </header>
-      <p className="muted">
-        The charger's figure gives your cost; the battery level before and after tells how much of it reached the battery.
-        {latest ? ` Last odometer reading: ${formatDistance(latest.value, vehicle.distanceUnit)}.` : ""}
-      </p>
+      {editing ? (
+        <p className="muted">Change what is wrong and save. Only what you change is saved.</p>
+      ) : (
+        <p className="muted">
+          The charger's figure gives your cost; the battery level before and after tells how much of it reached the battery.
+          {latest ? ` Last odometer reading: ${formatDistance(latest.value, vehicle.distanceUnit)}.` : ""}
+        </p>
+      )}
       <datalist id="charging-sources">
         {sources.map((s) => (
           <option key={s.id} value={s.name} />
@@ -230,7 +301,7 @@ export function ChargeForm({ vehicle, onDone }: { vehicle: Vehicle; onDone: () =
       </button>
       {more ? (
         <div className="grid form-section">
-          <Input label="Energy into the battery" suffix="kWh" value={values.batteryEnergyKwh} onChange={set("batteryEnergyKwh")} type="number" step="0.01" inputMode="decimal" min="0" error={issueFor(issues, "batteryEnergyKwh")} hint={hints.efficiency ?? "Only if your car shows it. Leave empty otherwise and it is worked out from the battery levels."} />
+          <Input label="Energy into the battery" suffix="kWh" value={values.batteryEnergyKwh} onChange={set("batteryEnergyKwh")} type="number" step="0.01" inputMode="decimal" min="0" error={issueFor(issues, "batteryEnergyKwh")} hint={hints.efficiency ?? (editing && existing && isWorkedOut(existing) ? "Worked out from the battery levels. Type an energy only if your car shows one; it is then recorded as measured." : editing ? "Empty it to have it worked out from the battery levels instead." : "Only if your car shows it. Leave empty otherwise and it is worked out from the battery levels.")} />
           <Input label="Cost" value={values.costAmount} onChange={set("costAmount")} type="number" step="0.01" inputMode="decimal" min="0" hint="Enter 0 for a free charge; leave empty if unknown." error={issueFor(issues, "cost") ?? issueFor(issues, "cost.amount")} />
           <Input label="Currency" value={values.currency} onChange={(v) => set("currency")(v.toUpperCase())} hint="3-letter code, e.g. LKR." error={issueFor(issues, "cost.currency")} />
           <Input label="Peak power" suffix="kW" value={values.peakPowerKw} onChange={set("peakPowerKw")} type="number" step="0.1" inputMode="decimal" error={issueFor(issues, "peakPowerKw")} />
@@ -249,8 +320,13 @@ export function ChargeForm({ vehicle, onDone }: { vehicle: Vehicle; onDone: () =
       ) : (
         <div className="actions">
           <button type="submit" disabled={busy}>
-            {busy ? "Saving…" : "Save charge"}
+            {busy ? "Saving…" : editing ? "Save changes" : "Save charge"}
           </button>
+          {editing ? (
+            <button type="button" className="secondary" onClick={onHistory ?? onDone} disabled={busy}>
+              Cancel
+            </button>
+          ) : null}
         </div>
       )}
     </form>
