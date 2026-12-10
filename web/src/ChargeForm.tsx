@@ -255,7 +255,7 @@ export function ChargeForm({ vehicle, existing, onDone, onHistory }: { vehicle: 
       ) : (
         <p className="muted">
           The charger's figure gives your cost; the battery level before and after tells how much of it reached the battery.
-          {latest ? ` Last odometer reading: ${formatDistance(latest.value, vehicle.distanceUnit)}.` : ""}
+          {latest ? ` Last odometer reading: ${formatDistance(latest.value, vehicle.distanceUnit)}.` : ""} <a href="#/charges">See all charges</a>.
         </p>
       )}
       <datalist id="charging-sources">

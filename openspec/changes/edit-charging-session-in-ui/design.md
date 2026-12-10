@@ -39,7 +39,7 @@ How the energy into the battery was determined matters. A car that shows only a 
 
 ## Risks / Trade-offs
 
-- **The worked-out/measured handling is the subtle part** → tested at three levels: the helper (each rule in D5), the route (the core's answers for each rule), and in a real browser on a worked-out charge created for the purpose, since the sample data's charges are measured.
+- **The worked-out/measured handling is the subtle part** → tested at three levels: the helper (each rule in D5), the route (the core's answers for each rule), and in a real browser: the sample data's charges are all worked out, and a measured charge is created on it for the purpose.
 - **Editing a charge's odometer can move it between other readings** → the core's checks already compare with both neighbours and are tested; this change adds a browser check of a warning on an edit.
 - **A long list on a phone** → rows are compact and the screen shows 25 at a time; checked at a phone width.
 - **Time zones** → comparing at the form's precision (D6), unit tests run under five zones, and a browser check against a sample charge's displayed time.

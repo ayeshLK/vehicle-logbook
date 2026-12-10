@@ -1691,6 +1691,24 @@ tr.selected-row td {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* The charge just edited, in the Charges list. */
+tbody tr.focused td {
+  background: var(--accent-soft);
+}
+
+/* Text for screen readers only, such as the heading of a column that holds only buttons. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ---- comparison and context filter ---- */
 
 .swatch {
