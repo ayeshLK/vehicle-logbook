@@ -14,18 +14,34 @@ There are two compose files, and they differ only in where the logbook image com
 
 ## Start it
 
-You need Docker with Compose 2.23 or newer. `docker-compose.yml` is the only file you need (the Caddy configuration is inside it):
+You need Docker with Compose 2.23 or newer (`docker compose version`); the Caddy configuration is inside the compose file, so that one file
+is all you download. Make a **setup folder** and run every command in this guide from it (any name will do; `docker compose` finds the
+file and `.env` there):
 
 ```
-curl -fsSLO https://raw.githubusercontent.com/ayeshLK/vehicle-logbook/main/docker-compose.yml
+mkdir ~/logbook && cd ~/logbook
+curl -fsSLO https://github.com/ayeshLK/vehicle-logbook/releases/latest/download/docker-compose.yml
+```
+
+On Windows PowerShell, use `curl.exe` (plain `curl` is a different command). The file is the compose file of the **latest release**, which
+names one exact image; it pulls the image for your processor, Intel/AMD or ARM, automatically.
+
+**What the folder is for.** It holds the compose file and your `.env`, and files you copy out of the containers (a backup, the root
+certificate). **It does not hold your records:** those are in Docker volumes (see *Where things are*). Don't edit the compose file, because an
+upgrade replaces it. Put settings in `.env`, or in a `docker-compose.override.yml` beside it, which Compose reads automatically. If `.env`
+holds a password, restrict it (`chmod 600 .env`).
+
+Then give the computer the name (next paragraph), and start it:
+
+```
+grep -q logbook.home.arpa /etc/hosts || echo '127.0.0.1 logbook.home.arpa' | sudo tee -a /etc/hosts   # once; see "The name" below
 docker compose up -d
 ```
 
-(Or download the file from the repository page and run the second command beside it.) It pulls the image for your machine's processor,
-Intel/AMD or ARM, automatically.
-
-Give it a few seconds, then open **https://localhost:8443**. There is no plain-HTTP address. Your browser warns ("not private") until you
-trust the certificate once; that is expected on a first run, and the steps are below.
+Give it a few seconds, then open **https://logbook.home.arpa:8443**. If you did not add the name, use **https://localhost:8443**: both work and
+the certificate covers both, but a browser treats them as different sites (sign-in and the selected vehicle are remembered per address),
+so pick one and stay on it. There is no plain-HTTP address. Your browser warns ("not private") until you trust the certificate once; that
+is expected on a first run, and the steps are below.
 
 `docker compose ps` should show both services running and the logbook *healthy*. `docker compose logs -f` follows the log.
 `docker compose stop` / `start` pause and resume. `docker compose down` removes the containers but **keeps your records**.
@@ -39,8 +55,8 @@ The logbook also answers to **`logbook.home.arpa`**, a name reserved for home ne
 you can use `https://logbook.home.arpa:8443` instead of `localhost`. A computer has to be told where that name points. On the computer that
 runs the logbook, add one line to the hosts file (it needs administrator rights):
 
-- **macOS or Linux:** `echo '127.0.0.1 logbook.home.arpa' | sudo tee -a /etc/hosts`
-- **Windows** (PowerShell as administrator): `Add-Content C:\Windows\System32\drivers\etc\hosts '127.0.0.1 logbook.home.arpa'`
+- **macOS or Linux:** `grep -q logbook.home.arpa /etc/hosts || echo '127.0.0.1 logbook.home.arpa' | sudo tee -a /etc/hosts` (safe to run twice)
+- **Windows** (PowerShell as administrator): `if (-not (Select-String -Path C:\Windows\System32\drivers\etc\hosts -Pattern 'logbook.home.arpa' -Quiet)) { Add-Content C:\Windows\System32\drivers\etc\hosts '127.0.0.1 logbook.home.arpa' }` (Windows has not been tested)
 
 `localhost` needs no entry. For **other devices**, point the name at the computer that runs the logbook (its address on your network) in
 your router's DNS or a local DNS server such as Pi-hole or dnsmasq (for example `address=/logbook.home.arpa/192.168.1.20` in dnsmasq), or
@@ -164,7 +180,8 @@ planned as a separate change. I have not tested any Tailscale arrangement.
 
 Each release publishes an image for Intel/AMD and ARM (Raspberry Pi, Apple silicon) to the GitHub Container Registry as
 `ghcr.io/ayeshlk/vehicle-logbook`. `docker-compose.yml` names one exact release, and every release updates that line, so the file you
-download always matches a version that was tested. To run a different one, set it in `.env` or the shell:
+download always matches a version that was tested (each release attaches its file once its image is published). To run a different
+one, set it in `.env` or the shell:
 
 ```
 LOGBOOK_VERSION=0.1.0
@@ -251,15 +268,18 @@ docker compose start
 
 ## Upgrading
 
+From the setup folder:
+
 ```
-docker compose exec logbook logbook backup                                                                    # a verified backup first
-curl -fsSLO https://raw.githubusercontent.com/ayeshLK/vehicle-logbook/main/docker-compose.yml   # the new file names the new release
-docker compose pull                                                                                           # fetch that image
-docker compose up -d                                                                                          # replace the containers
+docker compose exec logbook logbook backup     # a verified backup first
+curl -fsSLO https://github.com/ayeshLK/vehicle-logbook/releases/latest/download/docker-compose.yml   # the new file names the new release
+docker compose pull                             # fetch that image
+docker compose up -d                            # replace the containers
 ```
 
-(Or leave the file alone and run `LOGBOOK_VERSION=<new version> docker compose pull`, then `docker compose up -d`.) If you build from source,
-`git pull` and `docker compose -f docker-compose-dev.yml up -d --build` instead.
+(Or leave the file alone and run `LOGBOOK_VERSION=<new version> docker compose pull`, then `docker compose up -d`.) The release notes list
+anything you have to change, such as a new address. If you build from source, `git pull` and
+`docker compose -f docker-compose-dev.yml up -d --build` instead.
 
 The database migrates itself on start and your records are untouched. If an upgrade ever fails, restore the backup you just made.
 

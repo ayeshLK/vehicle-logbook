@@ -133,11 +133,33 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+  # The file users download: the release's own docker-compose.yml, attached to the release so a stable address
+  # (releases/latest/download/docker-compose.yml) always gives a file that matches a published image. It is attached only after the
+  # image is pushed, so that address never names an image that does not exist yet. A manual run for a version attaches its file again.
+  publish-compose-file:
+    name: Attach the compose file to the release
+    needs: publish-image
+    if: ${{ !cancelled() && needs.publish-image.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.publish-image.outputs.tag }}
+          persist-credentials: false
+      - name: Attach docker-compose.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.publish-image.outputs.tag }}
+        run: gh release upload "$TAG" docker-compose.yml --clobber --repo "$GITHUB_REPOSITORY"
+
   # The published image, not a rebuild of it: pulled and run through the file users run, from the release's own source.
   verify-image:
     name: Check the published image
-    needs: publish-image
-    if: ${{ !cancelled() && needs.publish-image.result == 'success' }}
+    needs: [publish-image, publish-compose-file]
+    if: ${{ !cancelled() && needs.publish-image.result == 'success' && needs.publish-compose-file.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -145,6 +167,7 @@ jobs:
     env:
       VERSION: ${{ needs.publish-image.outputs.version }}
       LOGBOOK_VERSION: ${{ needs.publish-image.outputs.version }}
+      TAG: ${{ needs.publish-image.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,6 +189,25 @@ jobs:
             echo "$out" | grep -q "Platform:    linux/arm64"
             echo "$image:$tag has both platforms"
           done
+      # The file a user gets: downloaded from the release, into a folder of its own. It must be the tagged file, must name this release,
+      # and, when this is the newest release, the "latest" address the README uses must serve the same file.
+      - name: Download the compose file as a user does
+        run: |
+          set -eu
+          base="https://github.com/${GITHUB_REPOSITORY}/releases"
+          mkdir "$RUNNER_TEMP/setup"
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$RUNNER_TEMP/setup/docker-compose.yml" "$base/download/$TAG/docker-compose.yml"
+          cmp "$RUNNER_TEMP/setup/docker-compose.yml" docker-compose.yml
+          grep -qF "\${LOGBOOK_VERSION:-${VERSION}}" "$RUNNER_TEMP/setup/docker-compose.yml"
+          echo "the release's compose file is the tagged file and names $VERSION"
+          latest="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" | jq -r .tag_name)"
+          if [ "$latest" = "$TAG" ]; then
+            curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "$base/latest/download/docker-compose.yml" | cmp - docker-compose.yml
+            echo "the latest address serves this release's file"
+          else
+            echo "the newest release is $latest, not $TAG: the latest address is not checked"
+          fi
+          echo "COMPOSE_FILE=$RUNNER_TEMP/setup/docker-compose.yml" >> "$GITHUB_ENV"
       - name: Start it as a user would
         run: docker compose up -d --wait --wait-timeout 180
       - name: Check it over TLS

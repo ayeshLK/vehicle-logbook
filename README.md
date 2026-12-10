@@ -1,7 +1,7 @@
 # Vehicle Logbook
 
 A personal logbook for your electric vehicle. Record charges, weekly checks and garage visits; see what is due, how efficiently
-you drive, and how the battery is trending. It runs on your own computer and keeps everything in a folder you control: no
+you drive, and how the battery is trending. It runs on your own computer and keeps everything there, under your control: no
 account, no cloud.
 
 - **Charges and checks:** log a charge from the charger's figure and the battery percentage before and after, plus a quick
@@ -20,36 +20,48 @@ It works on a laptop and in a phone browser, in light or dark.
 
 ## Quick start
 
-To run it for real, use [Docker](#with-docker) below, which serves everything over HTTPS. This section runs the app directly, as a
-**development** setup: plain HTTP, on this computer only. You need [Node.js](https://nodejs.org) 26 or newer (the current LTS line).
+Run it with Docker. Everything is served over HTTPS, and your records are kept in Docker volumes.
 
-```
-npm install
-npm start
-```
+**You need** [Docker](https://docs.docker.com/get-docker/) with Compose 2.23 or newer (check with `docker compose version`). It has been
+run on macOS with Apple silicon and, in automated tests, on Linux (Intel); **Windows has not been tested.** This quick start runs the
+logbook on the computer you browse from; for a server or another device, see [Running with Docker](docs/docker.md).
 
-Then open **http://127.0.0.1:3000** (development only; it is not encrypted, which is fine because it never leaves this computer) and add your vehicle. Your data is kept in `./data` (set `DATA_DIR` to put it elsewhere).
-To look around with sample data first:
+1. **Make a folder for the setup** and go into it. Run every later command from there.
 
-```
-npm run seed:demo
-npm run demo
-```
+   ```
+   mkdir ~/logbook && cd ~/logbook
+   ```
 
-The demo uses its own folder (`./demo-data`) and never touches your real data.
+2. **Download the compose file** (it names one exact release of the logbook). On Windows PowerShell, use `curl.exe`.
 
-### With Docker
+   ```
+   curl -fsSLO https://github.com/ayeshLK/vehicle-logbook/releases/latest/download/docker-compose.yml
+   ```
 
-```
-curl -fsSLO https://raw.githubusercontent.com/ayeshLK/vehicle-logbook/main/docker-compose.yml
-docker compose up -d
-```
+3. **Give this computer the logbook's name**, once (it needs administrator rights):
 
-This starts the logbook with **HTTPS** in front of it (Caddy), and HTTPS is the only way in: open **https://localhost:8443** (your
-browser warns until you trust the certificate once), or, once the name is set up, **https://logbook.home.arpa:8443**. There is no
-plain-HTTP port. See [Running with Docker](docs/docker.md) for the name, the certificate and agents. That file pulls the ready-made release image (Intel/AMD and ARM), so there is nothing to build, and your records are
-kept in Docker volumes, backups included, and survive upgrades. To build from source instead, use `docker-compose-dev.yml`; see
-[Running with Docker](docs/docker.md).
+   ```
+   grep -q logbook.home.arpa /etc/hosts || echo '127.0.0.1 logbook.home.arpa' | sudo tee -a /etc/hosts
+   ```
+
+   On Windows, see [Running with Docker](docs/docker.md). If you skip this, or cannot do it, use **https://localhost:8443** everywhere
+   below instead of **https://logbook.home.arpa:8443**. Both work, but they are different sites to a browser (sign-in and your selected
+   vehicle are remembered per address), so pick one and stay on it.
+
+4. **Start it.**
+
+   ```
+   docker compose up -d
+   ```
+
+5. **Open https://logbook.home.arpa:8443** and add your vehicle. Your browser warns that the connection is not private until you trust the
+   certificate once; that is expected on a first run, and [the guide](docs/docker.md) shows how. There is no plain-HTTP address.
+
+The folder holds only the compose file and, later, a `.env` file for settings such as a password. **Your records are not in it:** they live in
+Docker volumes and survive upgrades and `docker compose down`. Never run `docker compose down -v`, which deletes them. Take backups as
+described in the guide, and copy them off this computer. Don't edit the compose file: put settings in `.env`.
+
+For the name on other devices, the certificate, a password, agents, backups and upgrades, see [Running with Docker](docs/docker.md).
 
 ## Security: it is for your own computer
 
@@ -95,6 +107,30 @@ Command-line tools for export, import, backup, restore and the integrity check:
 `npm run logbook` prints the commands (see [Export, import and backups](docs/portability.md)).
 
 ## Development
+
+To work on the logbook, or to run it from source, you need [Node.js](https://nodejs.org) 26 or newer (the current LTS line). This runs the
+app directly as a **development** setup: plain HTTP on this computer only (it never leaves the computer, so it is not encrypted), which
+is not how it is meant to be used day to day.
+
+```
+npm install
+npm start              # then open http://127.0.0.1:3000; data is kept in ./data (set DATA_DIR to change it)
+```
+
+To look around with sample data first, which uses its own `./demo-data` folder and never touches your real data:
+
+```
+npm run seed:demo
+npm run demo
+```
+
+To run your changes the way users do, in containers with HTTPS, build from source with the development compose file:
+
+```
+docker compose -f docker-compose-dev.yml up -d --build
+```
+
+Other commands:
 
 ```
 npm test               # the whole test suite

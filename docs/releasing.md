@@ -42,12 +42,16 @@ Merge pull requests by **squash**, so the pull request title (checked by CI) is 
    download always names the newest release.
 2. Merging it creates the tag (`vehicle-logbook-v0.2.0`) and the GitHub release with the notes.
 3. The same workflow then builds the image for **Intel/AMD and ARM** and publishes it to the GitHub Container Registry as
-   `ghcr.io/<owner>/vehicle-logbook` with the tags `0.2.0`, `0.2` (and `1` once past 1.0, since `0` would mean "any 0.x") and `latest`, with a software bill of materials and
-   build provenance attached.
-
-4. Finally it **checks the published image**: pulls it (not a rebuild), confirms the version tags list both platforms, starts it through
-   `docker-compose.yml` from the release's own tag on a Linux/Intel runner, and runs the same `scripts/check-stack.sh` over TLS. If this fails, the image is already public; fix forward with a new release, or take the version
-   down from the package page.
+   `ghcr.io/<owner>/vehicle-logbook` with the tags `0.2.0`, `0.2` (and `1` once past 1.0, since `0` would mean "any 0.x") and `latest`, with
+   a software bill of materials and build provenance attached.
+4. Only after the image is pushed, it **attaches `docker-compose.yml` to the GitHub release**. That is the file users download, from the stable
+   address `https://github.com/<owner>/vehicle-logbook/releases/latest/download/docker-compose.yml`, so the address always serves a file
+   that matches an image that exists. (Downloading from `main` would not: `main` can be ahead of the newest release.)
+5. Finally it **checks what a user gets**: it pulls the published image (not a rebuild), confirms the version tags list both platforms,
+   downloads the compose file from the release into a clean folder, checks it is the tagged file and names this version (and, for the newest
+   release, that the `latest` address serves it), starts the stack from that file on a Linux/Intel runner, and runs `scripts/check-stack.sh`
+   over TLS. If this fails, the image is already public; fix forward with a new release, or take the version down from the package page.
+   Running the workflow by hand for a version (below) attaches the file again.
 
 Nothing is published until you merge the release pull request.
 
@@ -93,12 +97,15 @@ commit hash (with the version in a comment) so a moved tag cannot change what ru
 
 ## The two compose files
 
-`docker-compose.yml` is what users run (the release image, pinned). `docker-compose-dev.yml` builds from source and is what CI uses to test a
-change. They are meant to differ only in the logbook's `image`/`build` lines, and CI checks exactly that, so change both together.
+`docker-compose.yml` is what users run (the release image, pinned); each release attaches it to the GitHub release, and the README and the
+Docker guide tell users to download it from there. `docker-compose-dev.yml` builds from source and is what CI uses to test a change. They are
+meant to differ only in the logbook's `image`/`build` lines, and CI checks exactly that, so change both together. A change to the compose
+file that needs a newer application only reaches users with the release that carries both.
 
-## Not verified yet
+## What has and has not been verified
 
-The release job that bumps the version in `docker-compose.yml` and the post-publish check have never run (they run for the first time with
-the next release). The workflows are linted and the steps they run were run locally (the build, the tests, the compose start and checks), but the workflows
-themselves have not run on GitHub, and neither has release-please, because the repository was not on GitHub when they were written. Expect
-to fix small things on the first run.
+The pipeline has run on GitHub through several releases: release-please opened and refreshed the release pull requests (including bumping the
+version in `docker-compose.yml`), the multi-architecture image was published with the right tags and labels, and the post-publish job passed
+for 0.2.0. Not yet run on a real release: the attaching of the compose file to the release and the checks that download it (including the
+`latest` address), and the post-publish run of `scripts/check-stack.sh` against a published image. Their first run is the release that
+introduces them; if the compose file is missing from a release, run the workflow by hand for that version.
