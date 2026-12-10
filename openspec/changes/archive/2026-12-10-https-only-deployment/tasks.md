@@ -38,14 +38,14 @@
 ## 7. CI and release checks
 
 - [x] 7.1 Change the CI container job's health checks to the TLS address, using the root exported from the Caddy container and a name resolution flag, so the trust path is exercised; verify the job passes on a pull request
-- [ ] 7.2 Change the release workflow's post-publish check the same way and add the agent smoke test over TLS if it can obtain a token in CI; verify with actionlint and the next release run
+- [ ] 7.2 Change the release workflow's post-publish check the same way and add the agent smoke test over TLS if it can obtain a token in CI; verify with actionlint and the next release run _(Not done when this change was archived: the release workflow's new post-publish TLS check had not yet run on a real release. Not tracked in a GitHub issue yet.)_
 - [x] 7.3 Confirm the existing folder-mount check in CI still passes (it runs the image directly, not through the proxy)
 
 ## 8. End-to-end check
 
 - [x] 8.1 Follow the finished guide on this machine (hosts entry, start the stack, export the root), then connect the owner's real agent hosts over TLS and verify a call succeeds (Done with Claude Code and Codex; the browser-trust half of the original task moved to 8.3.)
 - [x] 8.2 Run the full test suite, type checks, licence check and `openspec validate https-only-deployment --strict`, and verify all pass
-- [ ] 8.3 Install the exported root in a browser (or the owner's keychain) and verify `https://logbook.home.arpa:8443` loads with no warning and the padlock names the Caddy authority as issuer. Deferred by the owner on 2026-12-10 as a minor detail for now; the "A new device" scenario in the spec covers it, so this stays open
+- [ ] 8.3 Install the exported root in a browser (or the owner's keychain) and verify `https://logbook.home.arpa:8443` loads with no warning and the padlock names the Caddy authority as issuer. Deferred by the owner on 2026-12-10 as a minor detail for now; the "A new device" scenario in the spec covers it, so this stays open _(Not done when this change was archived; deferred by the owner. Not tracked in a GitHub issue yet.)_
 
 ## Workflow follow-up
 
