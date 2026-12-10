@@ -192,15 +192,25 @@ jobs:
       # The file a user gets: downloaded from the release, into a folder of its own. It must be the tagged file, must name this release,
       # and, when this is the newest release, the "latest" address the README uses must serve the same file.
       - name: Download the compose file as a user does
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
-          set -eu
+          set -euo pipefail
           base="https://github.com/${GITHUB_REPOSITORY}/releases"
           mkdir "$RUNNER_TEMP/setup"
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 -o "$RUNNER_TEMP/setup/docker-compose.yml" "$base/download/$TAG/docker-compose.yml"
           cmp "$RUNNER_TEMP/setup/docker-compose.yml" docker-compose.yml
           grep -qF "\${LOGBOOK_VERSION:-${VERSION}}" "$RUNNER_TEMP/setup/docker-compose.yml"
           echo "the release's compose file is the tagged file and names $VERSION"
-          latest="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" | jq -r .tag_name)"
+          # Which release is the newest? GitHub's API can fail for a moment, so ask a few times, and stop the job if it never answers:
+          # an empty answer must not be read as "a different release", which would skip the check of the address the README uses.
+          latest=""
+          for attempt in 1 2 3 4 5; do
+            latest="$(curl -fsSL -H "Authorization: Bearer $GITHUB_TOKEN" "https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest" | jq -r '.tag_name // empty')" || latest=""
+            [ -n "$latest" ] && break
+            if [ "$attempt" -lt 5 ]; then sleep 5; fi
+          done
+          [ -n "$latest" ] || { echo "Could not read which release is the newest, so the latest address cannot be checked."; exit 1; }
           if [ "$latest" = "$TAG" ]; then
             curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 "$base/latest/download/docker-compose.yml" | cmp - docker-compose.yml
             echo "the latest address serves this release's file"
