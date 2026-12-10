@@ -318,6 +318,8 @@ main {
 
 .stack {
   display: grid;
+  /* A single column that may shrink below its content, so a wide table scrolls inside its own box instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -649,6 +651,7 @@ main {
 /* ---- tables and pills ---- */
 
 .table-wrap {
+  position: relative; /* keeps screen-reader-only text inside the scrolling box */
   overflow-x: auto;
   margin: 0 -0.4rem;
 }
