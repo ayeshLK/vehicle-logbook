@@ -18,7 +18,7 @@ import { formatDate, formatDistance, formatMoney } from "./format";
 import type { ServiceRecord, Vehicle } from "./types";
 import { Card } from "./ui";
 
-function Record({ record, unit, focused }: { record: ServiceRecord; unit: Vehicle["distanceUnit"]; focused: boolean }) {
+function Record({ record, unit, focused, onEdit }: { record: ServiceRecord; unit: Vehicle["distanceUnit"]; focused: boolean; onEdit: () => void }) {
   const ref = useRef<HTMLElement>(null);
   useEffect(() => {
     if (focused) ref.current?.scrollIntoView({ block: "center" });
@@ -33,6 +33,9 @@ function Record({ record, unit, focused }: { record: ServiceRecord; unit: Vehicl
         {record.workTypes.map((w) => (
           <span key={w.id} className="tag">{w.name}</span>
         ))}
+        <button type="button" className="link small" style={{ marginLeft: "auto" }} onClick={onEdit} aria-label={`Edit the visit on ${formatDate(record.date)} at ${record.provider}`}>
+          Edit
+        </button>
       </div>
       <div className="history-meta">
         <span>Odometer <span className="strong">{formatDistance(record.odometer, unit)}</span></span>
@@ -113,7 +116,7 @@ function Record({ record, unit, focused }: { record: ServiceRecord; unit: Vehicl
   );
 }
 
-export function ServiceHistory({ vehicle, onNew, focusId }: { vehicle: Vehicle; onNew: () => void; focusId?: string | undefined }) {
+export function ServiceHistory({ vehicle, onNew, onEdit, focusId }: { vehicle: Vehicle; onNew: () => void; onEdit: (id: string) => void; focusId?: string | undefined }) {
   const [records, setRecords] = useState<ServiceRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -137,7 +140,7 @@ export function ServiceHistory({ vehicle, onNew, focusId }: { vehicle: Vehicle; 
         ) : (
           <div className="history">
             {records.map((r) => (
-              <Record key={r.id} record={r} unit={vehicle.distanceUnit} focused={r.id === focusId} />
+              <Record key={r.id} record={r} unit={vehicle.distanceUnit} focused={r.id === focusId} onEdit={() => onEdit(r.id)} />
             ))}
           </div>
         )}

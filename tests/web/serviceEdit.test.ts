@@ -18,6 +18,7 @@ import type { ServiceRecord } from "../../web/src/types.js";
 
 const record: ServiceRecord = {
   id: "r1",
+  vehicleId: "v1",
   date: "2026-03-12",
   odometer: 10000,
   provider: "Station X",

@@ -19,6 +19,7 @@ import { Dashboard } from "./Dashboard";
 import { InsightsScreen } from "./Insights";
 import { Data } from "./Data";
 import { Home } from "./Home";
+import { ServiceEditScreen } from "./ServiceEditScreen";
 import { ServiceForm } from "./ServiceForm";
 import { Settings } from "./Settings";
 import { Trends } from "./Trends";
@@ -30,11 +31,13 @@ import { AutoThemeIcon, Mark, MoonIcon, SunIcon } from "./icons";
 import { get } from "./api";
 import type { Vehicle } from "./types";
 
-type Route = "vehicles" | "home" | "weekly-check" | "charge" | "service" | "service-new" | "trends" | "insights" | "vehicle-edit" | "settings" | "agent" | "data" | "add-vehicle";
+type Route = "vehicles" | "home" | "weekly-check" | "charge" | "service" | "service-new" | "service-edit" | "trends" | "insights" | "vehicle-edit" | "settings" | "agent" | "data" | "add-vehicle";
 
 function routeFromHash(): Route {
-  const name = window.location.hash.replace(/^#\/?/, "").split("/")[0] ?? "";
+  const parts = window.location.hash.replace(/^#\/?/, "").split("/");
+  const name = parts[0] ?? "";
   if (name === "" || name === "vehicles") return "vehicles";
+  if (name === "service" && parts[2] === "edit") return "service-edit";
   return name === "weekly-check" || name === "charge" || name === "service" || name === "service-new" || name === "settings" || name === "vehicle-edit" || name === "insights" || name === "agent" || name === "data" || name === "trends" || name === "add-vehicle" ? name : "home";
 }
 
@@ -158,13 +161,15 @@ export function App() {
   } else if (route === "charge") {
     content = <ChargeForm key={vehicle.id} vehicle={vehicle} onDone={() => navigate("home")} />;
   } else if (route === "service") {
-    content = <ServiceHistory key={`${vehicle.id}:${routeParam ?? ""}`} vehicle={vehicle} focusId={routeParam} onNew={() => navigate("service-new")} />;
+    content = <ServiceHistory key={`${vehicle.id}:${routeParam ?? ""}`} vehicle={vehicle} focusId={routeParam} onNew={() => navigate("service-new")} onEdit={(id) => navigate(`service/${id}/edit`)} />;
   } else if (route === "vehicle-edit") {
     content = <VehicleEdit key={vehicle.id} vehicle={vehicle} onSaved={() => void load().then(() => navigate("home"))} />;
   } else if (route === "insights") {
     content = <InsightsScreen key={vehicle.id} vehicle={vehicle} />;
   } else if (route === "trends") {
     content = <Trends key={vehicle.id} vehicle={vehicle} />;
+  } else if (route === "service-edit") {
+    content = <ServiceEditScreen key={`${vehicle.id}:${routeParam ?? ""}`} vehicle={vehicle} recordId={routeParam} onDone={() => navigate("home")} onHistory={() => navigate(routeParam ? `service/${routeParam}` : "service")} />;
   } else if (route === "service-new") {
     content = <ServiceForm key={vehicle.id} vehicle={vehicle} onDone={() => navigate("home")} onHistory={() => navigate("service")} />;
   } else {
@@ -196,7 +201,7 @@ export function App() {
               </a>
               <nav aria-label="Main">
               {links.map((l) => (
-                <a key={l.route} href={`#/${l.route}`} aria-current={route === l.route || (l.route === "service" && route === "service-new") ? "page" : undefined}>
+                <a key={l.route} href={`#/${l.route}`} aria-current={route === l.route || (l.route === "service" && (route === "service-new" || route === "service-edit")) ? "page" : undefined}>
                   {l.label}
                   <kbd aria-hidden="true">{l.key}</kbd>
                 </a>
