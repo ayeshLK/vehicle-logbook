@@ -20,7 +20,7 @@
 
 ## 5. Final checks
 
-- [ ] 5.1 Run the full test suite, both type checks, both builds, the licence check and `openspec validate edit-charging-session-in-ui --strict`, and verify all pass
+- [x] 5.1 Run the full test suite, both type checks, both builds, the licence check and `openspec validate edit-charging-session-in-ui --strict`, and verify all pass
 
 ## Workflow follow-up
 
