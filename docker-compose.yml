@@ -35,8 +35,10 @@ services:
       BACKUP_KEEP: ${BACKUP_KEEP:-7}
       # Sign-in: a password of at least 12 characters turns it on. Required before the logbook is reachable from other devices.
       LOGBOOK_PASSWORD: ${LOGBOOK_PASSWORD:-}
-      # Other names the logbook answers to (comma-separated), for example logbook.home, 192.168.1.20. Needs LOGBOOK_PASSWORD.
-      ALLOWED_HOSTS: ${LOGBOOK_HOSTS:-}
+      # The names the logbook answers to, besides localhost (comma-separated). The same setting gives Caddy's certificate its names, so
+      # the two cannot disagree. The default is the name reserved for home networks; add the other names or addresses you use, and
+      # keep this one in the list if you still want it. Opening the TLS port to a network (LOGBOOK_BIND) needs LOGBOOK_PASSWORD.
+      ALLOWED_HOSTS: ${LOGBOOK_HOSTS:-logbook.home.arpa}
       # Where the TLS port is published (below). The app needs a sign-in password only when this is not this computer alone.
       LOGBOOK_PUBLISH_ADDRESS: ${LOGBOOK_BIND:-127.0.0.1}
       # Caddy (below) terminates HTTPS and says so in X-Forwarded-Proto; the app believes only a proxy it is told to trust.
@@ -63,8 +65,7 @@ services:
       # together with LOGBOOK_PASSWORD and LOGBOOK_HOSTS (see docs/docker.md).
       - "${LOGBOOK_BIND:-127.0.0.1}:${LOGBOOK_HTTPS_PORT:-8443}:443"
     environment:
-      # An empty value would be read as an empty site address, so the unused placeholder stands in when no hosts are given.
-      LOGBOOK_HOSTS: ${LOGBOOK_HOSTS:-logbook.invalid}
+      LOGBOOK_HOSTS: ${LOGBOOK_HOSTS:-logbook.home.arpa}
       # When you open the logbook by an IP address (https://192.168.1.20:8443), set this to that address.
       LOGBOOK_DEFAULT_SNI: ${LOGBOOK_DEFAULT_SNI:-localhost}
     configs:
@@ -100,9 +101,15 @@ configs:
         import logbook
       }
 
-      # Other names or addresses, from LOGBOOK_HOSTS (for example "logbook.home, 192.168.1.20"). The placeholder is never used.
-      {$$LOGBOOK_HOSTS:logbook.invalid} {
+      # The deployment's names, from LOGBOOK_HOSTS (for example "logbook.home.arpa, 192.168.1.20").
+      {$$LOGBOOK_HOSTS:logbook.home.arpa} {
         import logbook
+      }
+
+      # Anything else that reaches the TLS port, such as a request whose Host does not match a name above, is refused.
+      :443 {
+        tls internal
+        respond "Misdirected request" 421
       }
 
 networks:

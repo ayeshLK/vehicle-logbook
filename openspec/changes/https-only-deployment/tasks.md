@@ -19,9 +19,9 @@
 
 ## 4. Name and certificate
 
-- [ ] 4.1 Make `logbook.home.arpa` the default value of the hosts setting, feeding Caddy's site names and the application's host allow-list from that one setting, in both compose files; verify with `openssl s_client` that the served certificate covers the name and `localhost`
-- [ ] 4.2 Verify an unknown name is refused, a plain request addressed to the deployment name is refused with the HTTPS-required message (send it from inside the logbook container), and that adding a name to the setting adds it to both the certificate and the allow-list
-- [ ] 4.3 Make 8443 the default TLS port (task 1.2 decided against 443), keeping it configurable; verify the default address works at `https://logbook.home.arpa:8443`, a custom port serves on that port only, and 443 gives a port-free address on a host where it is free (a free privileged port such as 444 can stand in for the check on a host whose 443 is taken)
+- [x] 4.1 Make `logbook.home.arpa` the default value of the hosts setting, feeding Caddy's site names and the application's host allow-list from that one setting, in both compose files; verify with `openssl s_client` that the served certificate covers the name and `localhost`
+- [x] 4.2 Verify an unknown name is refused, a plain request addressed to the deployment name is refused with the HTTPS-required message (send it from inside the logbook container), and that adding a name to the setting adds it to both the certificate and the allow-list
+- [x] 4.3 Make 8443 the default TLS port (task 1.2 decided against 443), keeping it configurable; verify the default address works at `https://logbook.home.arpa:8443`, a custom port serves on that port only, and 443 gives a port-free address on a host where it is free (a free privileged port such as 444 can stand in for the check on a host whose 443 is taken)
 
 ## 5. Agent endpoint over TLS
 
