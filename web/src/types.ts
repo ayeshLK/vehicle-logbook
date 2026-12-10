@@ -162,6 +162,7 @@ export interface Attachment {
 
 export interface ServiceRecord {
   id: string;
+  vehicleId: string;
   date: string;
   odometer: number;
   provider: string;

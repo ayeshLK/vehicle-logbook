@@ -146,10 +146,22 @@ export const serviceRecordPatchSchema = z.strictObject({
   cost: costSchema.nullable().optional(),
 });
 
+/** What an edit can do to a visit's readings: correct some, add some, remove some. */
+export const readingChangesSchema = z.strictObject({
+  update: z.array(keyValuePatchSchema.extend({ id: z.string().min(1) })).max(200, "too many readings").optional(),
+  add: z.array(keyValueInputSchema).max(200, "too many readings").optional(),
+  remove: z.array(z.string().min(1)).max(200, "too many readings").optional(),
+});
+
+/** An edit made from the screens: the visit's changed fields, kept flat so a field's message names it plainly, and its readings. */
+export const serviceRecordEditSchema = serviceRecordPatchSchema.extend({ readings: readingChangesSchema.optional() });
+
 export type ServiceRecordInput = z.input<typeof serviceRecordInputSchema>;
 export type ServiceRecordPatch = z.input<typeof serviceRecordPatchSchema>;
 export type KeyValueInput = z.input<typeof keyValueInputSchema>;
 export type KeyValuePatch = z.input<typeof keyValuePatchSchema>;
+export type ReadingChanges = z.input<typeof readingChangesSchema>;
+export type ServiceRecordEdit = z.input<typeof serviceRecordEditSchema>;
 
 /** A record with everything that belongs to it. */
 export interface ServiceRecord extends ServiceRecordHead {
@@ -449,111 +461,126 @@ export function createServiceRecordService(deps: ServiceRecordServiceDeps) {
     return load(repos, stored.id);
   }
 
+  // The three operations on a visit's readings. Each body runs inside a unit of work it is given, so a caller can combine them with
+  // other changes in one transaction; the public operations below wrap each in a unit of work of its own.
+
+  /** Adds a reading to an existing visit. */
+  async function addKeyValueIn(repos: Repositories, serviceRecordId: string, input: KeyValueInput): Promise<ServiceKeyValue> {
+    const parsed = keyValueInputSchema.safeParse(input);
+    if (!parsed.success) throw validationErrorFrom(parsed.error);
+    if (!(await repos.serviceRecords.findHead(serviceRecordId))) throw new NotFoundError("Service record", serviceRecordId);
+    const [key] = await canonicalKeys(repos, [parsed.data.key]);
+    await assertKeyValueUnit(repos, parsed.data.key, parseNumericValue(parsed.data.value), parsed.data.unit ?? null);
+    const now = deps.now();
+    const keyValue: ServiceKeyValue = {
+      id: deps.newId(),
+      serviceRecordId,
+      key: key ?? parsed.data.key,
+      valueText: parsed.data.value,
+      valueNumber: parseNumericValue(parsed.data.value),
+      unit: parsed.data.unit ?? null,
+      groupLabel: parsed.data.group ?? null,
+      phase: parsed.data.phase ?? null,
+      attachmentId: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await repos.keyValues.insert(keyValue, await repos.keyValues.nextPosition(serviceRecordId));
+    const head = await repos.serviceRecords.findHead(serviceRecordId);
+    if (head) await syncKeyValueMeasurement({ repos, newId: deps.newId, now: deps.now }, head, keyValue);
+    return keyValue;
+  }
+
+  /**
+   * Corrects a reading. A changed value or unit keeps the previous one in the change history.
+   * A reading can be linked to an attachment of the same visit, or unlinked with null.
+   */
+  async function updateKeyValueIn(repos: Repositories, keyValueId: string, patch: KeyValuePatch): Promise<ServiceKeyValue> {
+    const parsed = keyValuePatchSchema.safeParse(patch);
+    if (!parsed.success) throw validationErrorFrom(parsed.error);
+    const changes = parsed.data;
+
+    const current = await repos.keyValues.findById(keyValueId);
+    if (!current) throw new NotFoundError("Key/value", keyValueId);
+
+    let attachmentId = current.attachmentId;
+    if (changes.attachmentId !== undefined) {
+      if (changes.attachmentId === null) {
+        attachmentId = null;
+      } else {
+        const attachment = await repos.attachments.findById(changes.attachmentId);
+        if (!attachment) throw new NotFoundError("Attachment", changes.attachmentId);
+        if (attachment.serviceRecordId !== current.serviceRecordId) {
+          throw new ConflictError("A detail can only be linked to an attachment of the same service record.");
+        }
+        attachmentId = attachment.id;
+      }
+    }
+
+    let key = current.key;
+    if (changes.key !== undefined) {
+      const [canonical] = await canonicalKeys(repos, [changes.key]);
+      key = canonical ?? changes.key;
+    }
+
+    const now = deps.now();
+    const valueText = changes.value ?? current.valueText;
+    const unit = changes.unit === undefined ? current.unit : changes.unit;
+    const updated: ServiceKeyValue = {
+      ...current,
+      key,
+      valueText,
+      valueNumber: parseNumericValue(valueText),
+      unit,
+      groupLabel: changes.group === undefined ? current.groupLabel : changes.group,
+      phase: changes.phase === undefined ? current.phase : changes.phase,
+      attachmentId,
+      updatedAt: now,
+    };
+
+    await assertKeyValueUnit(repos, key, updated.valueNumber, unit);
+
+    if (valueText !== current.valueText || unit !== current.unit) {
+      await repos.keyValues.insertChange({
+        id: deps.newId(),
+        keyValueId,
+        changedAt: now,
+        previousValueText: current.valueText,
+        previousUnit: current.unit,
+        newValueText: valueText,
+        newUnit: unit,
+      });
+    }
+    await repos.keyValues.update(updated);
+    const head = await repos.serviceRecords.findHead(updated.serviceRecordId);
+    if (head) await syncKeyValueMeasurement({ repos, newId: deps.newId, now: deps.now }, head, updated);
+    return updated;
+  }
+
+  /** Removes a reading, and the measurement that mirrors it. */
+  async function removeKeyValueIn(repos: Repositories, keyValueId: string): Promise<void> {
+    if (!(await repos.keyValues.findById(keyValueId))) throw new NotFoundError("Key/value", keyValueId);
+    // The measurement that mirrors the detail goes with it.
+    await removeMirroredMeasurement(repos, keyValueId);
+    await repos.keyValues.delete(keyValueId);
+  }
+
   const keyValues = {
     /** Adds a detail to an existing record. */
-    async add(serviceRecordId: string, input: KeyValueInput): Promise<ServiceKeyValue> {
-      const parsed = keyValueInputSchema.safeParse(input);
-      if (!parsed.success) throw validationErrorFrom(parsed.error);
-      return deps.uow.run(async (repos) => {
-        if (!(await repos.serviceRecords.findHead(serviceRecordId))) throw new NotFoundError("Service record", serviceRecordId);
-        const [key] = await canonicalKeys(repos, [parsed.data.key]);
-        await assertKeyValueUnit(repos, parsed.data.key, parseNumericValue(parsed.data.value), parsed.data.unit ?? null);
-        const now = deps.now();
-        const keyValue: ServiceKeyValue = {
-          id: deps.newId(),
-          serviceRecordId,
-          key: key ?? parsed.data.key,
-          valueText: parsed.data.value,
-          valueNumber: parseNumericValue(parsed.data.value),
-          unit: parsed.data.unit ?? null,
-          groupLabel: parsed.data.group ?? null,
-          phase: parsed.data.phase ?? null,
-          attachmentId: null,
-          createdAt: now,
-          updatedAt: now,
-        };
-        await repos.keyValues.insert(keyValue, await repos.keyValues.nextPosition(serviceRecordId));
-        const head = await repos.serviceRecords.findHead(serviceRecordId);
-        if (head) await syncKeyValueMeasurement({ repos, newId: deps.newId, now: deps.now }, head, keyValue);
-        return keyValue;
-      });
+    add(serviceRecordId: string, input: KeyValueInput): Promise<ServiceKeyValue> {
+      return deps.uow.run((repos) => addKeyValueIn(repos, serviceRecordId, input));
     },
 
     /**
      * Corrects a detail. A changed value or unit keeps the previous one in the change history.
      * A detail can be linked to an attachment of the same record, or unlinked with null.
      */
-    async update(keyValueId: string, patch: KeyValuePatch): Promise<ServiceKeyValue> {
-      const parsed = keyValuePatchSchema.safeParse(patch);
-      if (!parsed.success) throw validationErrorFrom(parsed.error);
-      const changes = parsed.data;
-
-      return deps.uow.run(async (repos) => {
-        const current = await repos.keyValues.findById(keyValueId);
-        if (!current) throw new NotFoundError("Key/value", keyValueId);
-
-        let attachmentId = current.attachmentId;
-        if (changes.attachmentId !== undefined) {
-          if (changes.attachmentId === null) {
-            attachmentId = null;
-          } else {
-            const attachment = await repos.attachments.findById(changes.attachmentId);
-            if (!attachment) throw new NotFoundError("Attachment", changes.attachmentId);
-            if (attachment.serviceRecordId !== current.serviceRecordId) {
-              throw new ConflictError("A detail can only be linked to an attachment of the same service record.");
-            }
-            attachmentId = attachment.id;
-          }
-        }
-
-        let key = current.key;
-        if (changes.key !== undefined) {
-          const [canonical] = await canonicalKeys(repos, [changes.key]);
-          key = canonical ?? changes.key;
-        }
-
-        const now = deps.now();
-        const valueText = changes.value ?? current.valueText;
-        const unit = changes.unit === undefined ? current.unit : changes.unit;
-        const updated: ServiceKeyValue = {
-          ...current,
-          key,
-          valueText,
-          valueNumber: parseNumericValue(valueText),
-          unit,
-          groupLabel: changes.group === undefined ? current.groupLabel : changes.group,
-          phase: changes.phase === undefined ? current.phase : changes.phase,
-          attachmentId,
-          updatedAt: now,
-        };
-
-        await assertKeyValueUnit(repos, key, updated.valueNumber, unit);
-
-        if (valueText !== current.valueText || unit !== current.unit) {
-          await repos.keyValues.insertChange({
-            id: deps.newId(),
-            keyValueId,
-            changedAt: now,
-            previousValueText: current.valueText,
-            previousUnit: current.unit,
-            newValueText: valueText,
-            newUnit: unit,
-          });
-        }
-        await repos.keyValues.update(updated);
-        const head = await repos.serviceRecords.findHead(updated.serviceRecordId);
-        if (head) await syncKeyValueMeasurement({ repos, newId: deps.newId, now: deps.now }, head, updated);
-        return updated;
-      });
+    update(keyValueId: string, patch: KeyValuePatch): Promise<ServiceKeyValue> {
+      return deps.uow.run((repos) => updateKeyValueIn(repos, keyValueId, patch));
     },
 
     async remove(keyValueId: string): Promise<void> {
-      await deps.uow.run(async (repos) => {
-        if (!(await repos.keyValues.findById(keyValueId))) throw new NotFoundError("Key/value", keyValueId);
-        // The measurement that mirrors the detail goes with it.
-        await removeMirroredMeasurement(repos, keyValueId);
-        await repos.keyValues.delete(keyValueId);
-      });
+      await deps.uow.run((repos) => removeKeyValueIn(repos, keyValueId));
     },
 
     /** Earlier values of a detail, oldest first. */
@@ -664,6 +691,58 @@ export function createServiceRecordService(deps: ServiceRecordServiceDeps) {
     },
   };
 
+  /** Corrects a visit inside the unit of work it is given. Every check runs again, and the linked odometer reading follows. */
+  async function updateIn(
+    repos: Repositories,
+    settings: Settings,
+    recordId: string,
+    changes: z.output<typeof serviceRecordPatchSchema>,
+    options: WriteOptions,
+  ): Promise<WriteResult<ServiceRecord>> {
+    const existing = await repos.serviceRecords.findHead(recordId);
+    if (!existing) throw new NotFoundError("Service record", recordId);
+    const vehicle = await requireVehicle(repos, existing.vehicleId);
+
+    const currentWorkTypes = await repos.workTypes.forRecord(recordId);
+    const workTypes: DraftWorkType[] =
+      changes.workTypes === undefined
+        ? currentWorkTypes.map((workType) => ({
+            kind: "existing",
+            workType,
+            nextDueOdometer: workType.nextDueOdometer,
+            nextDueDate: workType.nextDueDate,
+          }))
+        : settleNextDue(await chooseWorkTypes(repos, changes.workTypes), currentWorkTypes);
+
+    const draft: Draft = {
+      date: changes.date ?? existing.date,
+      odometer: changes.odometer ?? existing.odometer,
+      provider: changes.provider === undefined ? existing.provider : await canonicalProvider(repos, changes.provider),
+      workTypes,
+      socPercent: changes.socPercent === undefined ? existing.socPercent : changes.socPercent,
+      notes: changes.notes === undefined ? existing.notes : changes.notes === "" ? null : changes.notes,
+      jobNumber: changes.jobNumber === undefined ? existing.jobNumber : changes.jobNumber,
+      serviceAdvisor: changes.serviceAdvisor === undefined ? existing.serviceAdvisor : changes.serviceAdvisor,
+      technician: changes.technician === undefined ? existing.technician : changes.technician,
+      reportVin: changes.reportVin === undefined ? existing.reportVin : changes.reportVin,
+      costMinor:
+        changes.cost === undefined ? existing.costMinor : changes.cost === null ? null : amountToMinor(changes.cost.amount),
+      currency: changes.cost === undefined ? existing.currency : changes.cost === null ? null : changes.cost.currency,
+    };
+
+    const warnings = await collectWarnings(repos, settings, vehicle, draft, existing.id);
+    if (warnings.length > 0 && !options.confirm) return { status: "needs_confirmation", warnings };
+
+    const record = await persist(repos, settings, vehicle, draft, warnings, existing, []);
+    return { status: "stored", value: record, confirmedWarnings: warnings };
+  }
+
+  /** A reading must belong to the visit being edited, so an edit can never reach another visit's readings. */
+  async function requireReadingOf(repos: Repositories, recordId: string, keyValueId: string): Promise<void> {
+    const reading = await repos.keyValues.findById(keyValueId);
+    if (!reading || reading.serviceRecordId !== recordId) throw new NotFoundError("Key/value", keyValueId);
+  }
+
   return {
     keyValues,
     attachments,
@@ -737,46 +816,40 @@ export function createServiceRecordService(deps: ServiceRecordServiceDeps) {
     ): Promise<WriteResult<ServiceRecord>> {
       const parsed = serviceRecordPatchSchema.safeParse(patch);
       if (!parsed.success) throw validationErrorFrom(parsed.error);
-      const changes = parsed.data;
+      const settings = await deps.getSettings();
+      return deps.uow.run((repos) => updateIn(repos, settings, recordId, parsed.data, options));
+    },
 
+    /**
+     * Saves an edit made from the screens: the visit's changed fields and its readings together. Every check runs first and a warning is
+     * answered before anything is written; then everything is applied in one transaction, so a refused reading leaves the visit and all
+     * its readings exactly as they were.
+     */
+    async edit(recordId: string, edit: ServiceRecordEdit, options: WriteOptions = {}): Promise<WriteResult<ServiceRecord>> {
+      const parsed = serviceRecordEditSchema.safeParse(edit);
+      if (!parsed.success) throw validationErrorFrom(parsed.error);
+      const { readings, ...visit } = parsed.data;
       const settings = await deps.getSettings();
       return deps.uow.run(async (repos): Promise<WriteResult<ServiceRecord>> => {
-        const existing = await repos.serviceRecords.findHead(recordId);
-        if (!existing) throw new NotFoundError("Service record", recordId);
-        const vehicle = await requireVehicle(repos, existing.vehicleId);
+        let confirmedWarnings: Warning[] = [];
+        if (Object.keys(visit).length > 0) {
+          const result = await updateIn(repos, settings, recordId, visit, options);
+          if (result.status === "needs_confirmation") return result;
+          confirmedWarnings = result.confirmedWarnings;
+        } else if (!(await repos.serviceRecords.findHead(recordId))) {
+          throw new NotFoundError("Service record", recordId);
+        }
 
-        const currentWorkTypes = await repos.workTypes.forRecord(recordId);
-        const workTypes: DraftWorkType[] =
-          changes.workTypes === undefined
-            ? currentWorkTypes.map((workType) => ({
-                kind: "existing",
-                workType,
-                nextDueOdometer: workType.nextDueOdometer,
-                nextDueDate: workType.nextDueDate,
-              }))
-            : settleNextDue(await chooseWorkTypes(repos, changes.workTypes), currentWorkTypes);
-
-        const draft: Draft = {
-          date: changes.date ?? existing.date,
-          odometer: changes.odometer ?? existing.odometer,
-          provider: changes.provider === undefined ? existing.provider : await canonicalProvider(repos, changes.provider),
-          workTypes,
-          socPercent: changes.socPercent === undefined ? existing.socPercent : changes.socPercent,
-          notes: changes.notes === undefined ? existing.notes : changes.notes === "" ? null : changes.notes,
-          jobNumber: changes.jobNumber === undefined ? existing.jobNumber : changes.jobNumber,
-          serviceAdvisor: changes.serviceAdvisor === undefined ? existing.serviceAdvisor : changes.serviceAdvisor,
-          technician: changes.technician === undefined ? existing.technician : changes.technician,
-          reportVin: changes.reportVin === undefined ? existing.reportVin : changes.reportVin,
-          costMinor:
-            changes.cost === undefined ? existing.costMinor : changes.cost === null ? null : amountToMinor(changes.cost.amount),
-          currency: changes.cost === undefined ? existing.currency : changes.cost === null ? null : changes.cost.currency,
-        };
-
-        const warnings = await collectWarnings(repos, settings, vehicle, draft, existing.id);
-        if (warnings.length > 0 && !options.confirm) return { status: "needs_confirmation", warnings };
-
-        const record = await persist(repos, settings, vehicle, draft, warnings, existing, []);
-        return { status: "stored", value: record, confirmedWarnings: warnings };
+        for (const { id, ...patch } of readings?.update ?? []) {
+          await requireReadingOf(repos, recordId, id);
+          await updateKeyValueIn(repos, id, patch);
+        }
+        for (const input of readings?.add ?? []) await addKeyValueIn(repos, recordId, input);
+        for (const id of readings?.remove ?? []) {
+          await requireReadingOf(repos, recordId, id);
+          await removeKeyValueIn(repos, id);
+        }
+        return { status: "stored", value: await load(repos, recordId), confirmedWarnings };
       });
     },
 
