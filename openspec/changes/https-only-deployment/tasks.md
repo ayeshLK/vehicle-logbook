@@ -25,8 +25,8 @@
 
 ## 5. Agent endpoint over TLS
 
-- [ ] 5.1 Update `scripts/agent-smoke.mts` to default to the TLS address and to work with a root certificate file supplied through the standard Node variable; verify it passes against the running stack with the exported root
-- [ ] 5.2 Verify the spec scenarios: with the root trusted the call succeeds with verification on, without it the connection fails on the certificate, and without a token it is refused over TLS
+- [x] 5.1 Update `scripts/agent-smoke.mts` to default to the TLS address and to work with a root certificate file supplied through the standard Node variable; verify it passes against the running stack with the exported root
+- [x] 5.2 Verify the spec scenarios: with the root trusted the call succeeds with verification on, without it the connection fails on the certificate, and without a token it is refused over TLS
 - [ ] 5.3 Update docs/agent.md with the TLS address and how each kind of agent host is made to trust the root (operating-system trust, or the host's certificate setting); verify the steps by following them on this machine with at least one real agent host the owner uses, and record which hosts were tried
 
 ## 6. Documentation

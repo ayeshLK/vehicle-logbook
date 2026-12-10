@@ -13,11 +13,14 @@
 // limitations under the License.
 
 // Walks through an agent session against a running app, using the official MCP client library.
-// Usage: AGENT_URL=http://127.0.0.1:3000/mcp AGENT_TOKEN=... npm run smoke:agent
+// The Docker deployment serves the agent endpoint over TLS only, and a client verifies the certificate. Unless this computer already
+// trusts the deployment's root certificate, give Node the exported root file:
+//   NODE_EXTRA_CA_CERTS=./logbook-root.crt AGENT_TOKEN=... npm run smoke:agent
+// (AGENT_URL defaults to https://localhost:8443/mcp; set it for another address, such as http://127.0.0.1:3000/mcp for a development run.)
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 
-const url = process.env["AGENT_URL"] ?? "http://127.0.0.1:3000/mcp";
+const url = process.env["AGENT_URL"] ?? "https://localhost:8443/mcp";
 const token = process.env["AGENT_TOKEN"];
 if (!token) {
   console.error("Set AGENT_TOKEN to the token from the Agent screen.");
@@ -25,7 +28,19 @@ if (!token) {
 }
 
 const client = new Client({ name: "smoke-test", version: "0.0.0" });
-await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+try {
+  await client.connect(new StreamableHTTPClientTransport(new URL(url), { requestInit: { headers: { authorization: `Bearer ${token}` } } }));
+} catch (error) {
+  const code = String((error as { cause?: { code?: string } }).cause?.code ?? (error as { code?: string }).code ?? "");
+  if (/CERT|SELF_SIGNED|ISSUER|LEAF/.test(code)) {
+    console.error(
+      `Could not verify the server's certificate (${code}). The deployment's certificate comes from its own authority, so this computer must trust it.\n` +
+        "Export the root (docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./logbook-root.crt) and run again with NODE_EXTRA_CA_CERTS=./logbook-root.crt, or install it in the operating system's trust store.",
+    );
+    process.exit(2);
+  }
+  throw error;
+}
 
 async function call(name: string, args: Record<string, unknown> = {}) {
   const result = (await client.callTool({ name, arguments: args })) as { isError?: boolean; content: Array<{ type: string; text: string }> };
