@@ -26,10 +26,10 @@ services:
     image: ghcr.io/ayeshlk/vehicle-logbook:${LOGBOOK_VERSION:-0.2.0} # x-release-please-version
     init: true
     restart: unless-stopped
-    ports:
-      # Plain HTTP, on this computer only, so you can start straight away before trusting the HTTPS certificate. Nothing
-      # outside this computer can reach it. Delete this line if you only want HTTPS.
-      - "127.0.0.1:${LOGBOOK_HTTP_PORT:-3000}:3000"
+    # No ports are published: the logbook speaks plain HTTP, so it is reachable only from Caddy, over a private network that
+    # nothing else joins and that has no way out. The only way in from outside is Caddy's TLS port below.
+    networks:
+      - backend
     environment:
       BACKUP_EVERY_HOURS: ${BACKUP_EVERY_HOURS:-24}
       BACKUP_KEEP: ${BACKUP_KEEP:-7}
@@ -54,6 +54,10 @@ services:
     depends_on:
       logbook:
         condition: service_healthy
+    # Caddy is the bridge: it talks to the logbook on the private network and publishes the TLS port through the other one.
+    networks:
+      - backend
+      - edge
     ports:
       # HTTPS. By default only on this computer (https://localhost:8443). To reach it from other devices set LOGBOOK_BIND=0.0.0.0
       # together with LOGBOOK_PASSWORD and LOGBOOK_HOSTS (see docs/docker.md).
@@ -100,6 +104,13 @@ configs:
       {$$LOGBOOK_HOSTS:logbook.invalid} {
         import logbook
       }
+
+networks:
+  # Between Caddy and the logbook only. "internal" means no route to the outside world and no published ports.
+  backend:
+    internal: true
+  # Where Caddy's published TLS port lives.
+  edge:
 
 volumes:
   logbook-data:

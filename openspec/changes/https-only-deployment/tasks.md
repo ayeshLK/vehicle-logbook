@@ -12,10 +12,10 @@
 
 ## 3. Compose: private network and one published port
 
-- [ ] 3.1 In docker-compose.yml, publish only the TLS port, put the logbook on an internal-only network shared with Caddy, give Caddy a second network for the published port, and remove the plain-HTTP port; verify `docker compose config` is valid and a connection to the old plain port on the host is refused
-- [ ] 3.2 Make the same changes in docker-compose-dev.yml and verify the compose-agreement check in CI's container job still passes (run its comparison locally)
-- [ ] 3.3 Verify the spec's isolation scenarios against the running stack: a container outside the deployment cannot connect to the logbook, and with outbound access unavailable the logbook starts, serves, makes a verified backup and passes its integrity check (`logbook check`); fix anything that needs outbound access
-- [ ] 3.4 Verify the host exposes only the TLS port by listing the published ports of the running stack (`docker compose ps`/`docker compose port`) and checking the loopback-only default and the wide-address option
+- [x] 3.1 In docker-compose.yml, publish only the TLS port, put the logbook on an internal-only network shared with Caddy, give Caddy a second network for the published port, and remove the plain-HTTP port; verify `docker compose config` is valid and a connection to the old plain port on the host is refused
+- [x] 3.2 Make the same changes in docker-compose-dev.yml and verify the compose-agreement check in CI's container job still passes (run its comparison locally)
+- [x] 3.3 Verify the spec's isolation scenarios against the running stack: a container outside the deployment cannot connect to the logbook, and with outbound access unavailable the logbook starts, serves, makes a verified backup and passes its integrity check (`logbook check`); fix anything that needs outbound access
+- [x] 3.4 Verify the host exposes only the TLS port by listing the published ports of the running stack (`docker compose ps`/`docker compose port`) and checking the loopback-only default and the wide-address option
 
 ## 4. Name and certificate
 
