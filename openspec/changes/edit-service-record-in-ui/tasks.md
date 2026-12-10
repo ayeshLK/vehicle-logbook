@@ -18,7 +18,7 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 Update `docs/usage.md` to describe editing a visit from the Service screen (what can be changed, that documents cannot be added or removed there yet, and that deleting a visit is not available from the screens); verify by following the described steps on sample data
+- [x] 4.1 Update `docs/usage.md` to describe editing a visit from the Service screen (what can be changed, that documents cannot be added or removed there yet, and that deleting a visit is not available from the screens); verify by following the described steps on sample data
 
 ## 5. Final checks
 

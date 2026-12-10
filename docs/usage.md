@@ -65,6 +65,22 @@ alignment, anything you add). For each one, give the garage's **next due** odome
 on the home screen. Then add the garage's readings (12V and pack voltage, min and max cell voltage, tyre depths, alignment values
 with before and after) and attach the PDF or photos they gave you. Voltage readings are charted automatically.
 
+### Edit a service visit
+
+If a saved visit has something wrong in it, open **Service** and choose **Edit** on that visit. The same form opens, filled with what was
+saved. Change what is wrong, then choose **Save changes**; **Cancel** leaves the visit as it was.
+
+- **What you can change:** the date, odometer, service station, what was done and its next-due values, the battery level, notes, job number,
+  advisor, technician, the VIN on the report, and the cost. Clearing a box that is optional clears that value.
+- **The garage's readings:** change a value or unit, add a reading with **+ Add a reading**, or remove one with **×**. When you change a
+  reading's value, the earlier value is kept (it is not shown on screen yet).
+- **Only what you change is saved,** and it is saved all together or not at all: if any part is refused, nothing at all changes. If you
+  press **Save changes** with nothing changed, you are told there is nothing to save.
+- **The same checks as recording apply.** If something looks off (for example an odometer lower than an earlier reading), nothing is saved
+  yet and you can go back and fix it or save anyway. A message about a value appears beside that value.
+- **What's due, the odometer history and the charts follow** the corrected visit.
+- **Not available here yet:** adding or removing the documents attached to a visit, and deleting a visit. The documents stay as they are.
+
 ### Warnings
 
 If something looks wrong (an odometer lower than before, a jump bigger than plausible, more energy into the battery than out of
@@ -76,7 +92,7 @@ and fix it**, or **save anyway** if it is right. A saved-anyway record is marked
 - **Home**: odometer, battery level, what is due, efficiency, battery health estimate, recent charges. *What's due* shows each
   item's status (overdue, due soon, upcoming), how far it is, whether the distance or the date decided it, and, labelled as an
   estimate, roughly when you will reach it at your recent pace.
-- **Weekly check / Log a charge / Service**: described above. **Service** also lists every visit with its readings and documents.
+- **Weekly check / Log a charge / Service**: described above. **Service** also lists every visit with its readings and documents, and lets you edit one.
 - **Trends**: one chart per measurement. See *Reading the charts* below.
 - **Insights**: efficiency, battery capacity, charging efficiency and power, cell voltage spread, costs and a month-by-month table.
 - **Data**: export, import, backups, the integrity check. **Agent**: access for an AI agent. **Settings**: the thresholds.
