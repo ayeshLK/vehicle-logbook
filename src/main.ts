@@ -23,7 +23,7 @@ import { authOffRoutes, createAuth, readLoginPassword } from "./adapters/web/aut
 import { createHttpsGuard } from "./adapters/web/https-guard.js";
 import { createWebApp } from "./adapters/web/index.js";
 import { applyPendingRestore, readBackupStatus, runScheduledBackup } from "./data/index.js";
-import { createRequestGuard, parseAllowedHosts } from "./local-guard.js";
+import { createRequestGuard, exposureProblem, parseAllowedHosts } from "./local-guard.js";
 
 /** Creates the folder if needed and stops with a plain explanation when this program cannot write to it, instead of a stack trace. */
 function requireWritableFolder(dir: string, setting: string): void {
@@ -66,14 +66,18 @@ async function main(): Promise<void> {
   const trustProxy = process.env["TRUST_PROXY"] === "true";
   const auth = password ? createAuth({ password, dataDir, trustProxy }) : null;
 
-  // Extra host names the app answers to (for a container or another device). That exposes your records to anyone who can
-  // reach the port, so it needs the sign-in, unless the owner says they understand the risk.
+  // Extra host names the app answers to (such as the deployment's own name). They need the sign-in only when the logbook is
+  // open to a network, which is decided by the address it is published or bound on, not by the names. In Docker the compose
+  // file says where the TLS port is published; otherwise the address the app itself binds to is used.
   const allowedHosts = parseAllowedHosts(process.env["ALLOWED_HOSTS"]);
-  if (allowedHosts.length > 0 && !auth && process.env["ALLOW_INSECURE_NETWORK"] !== "true") {
-    console.error(
-      `ALLOWED_HOSTS (${allowedHosts.join(", ")}) would let other devices reach the logbook without a sign-in: anyone on the network could read, change or export your records.\n` +
-        "Set LOGBOOK_PASSWORD (at least 12 characters) to require sign-in, remove ALLOWED_HOSTS, or set ALLOW_INSECURE_NETWORK=true only on a network you fully trust.",
-    );
+  const problem = exposureProblem({
+    allowedHosts,
+    signInOn: auth !== null,
+    reachableOn: process.env["LOGBOOK_PUBLISH_ADDRESS"] || host,
+    override: process.env["ALLOW_INSECURE_NETWORK"] === "true",
+  });
+  if (problem) {
+    console.error(problem);
     process.exit(1);
   }
   const isAllowedRequest = createRequestGuard(allowedHosts);

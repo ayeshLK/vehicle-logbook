@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import { describe, expect, it } from "vitest";
-import { createRequestGuard, isLocalRequest, parseAllowedHosts } from "../src/local-guard.js";
+import { createRequestGuard, isLocalRequest, parseAllowedHosts, exposureProblem, isLoopbackAddress } from "../src/local-guard.js";
 
 describe("isLocalRequest", () => {
   it("accepts this computer's own names, with or without a port and origin", () => {
@@ -54,5 +54,40 @@ describe("the allow-list", () => {
     expect(() => parseAllowedHosts("logbook.home:3000")).toThrow(/not a host name/);
     expect(() => parseAllowedHosts("http://logbook.home")).toThrow(/not a host name/);
     expect(() => parseAllowedHosts("logbook.home/x")).toThrow(/not a host name/);
+  });
+});
+
+describe("sign-in follows exposure", () => {
+  const base = { allowedHosts: ["logbook.home.arpa"], signInOn: false, reachableOn: "127.0.0.1", override: false };
+
+  it("recognises addresses only this computer can reach", () => {
+    for (const a of ["127.0.0.1", "127.0.0.2", "localhost", "::1", "[::1]", " LOCALHOST "]) expect(isLoopbackAddress(a), a).toBe(true);
+    for (const a of ["0.0.0.0", "::", "192.168.1.20", "", undefined, "10.0.0.5", "127.0.0"]) expect(isLoopbackAddress(a), String(a)).toBe(false);
+  });
+
+  it("lets extra names start without a password while only this computer can reach it (the default first run)", () => {
+    expect(exposureProblem(base)).toBeNull();
+    expect(exposureProblem({ ...base, reachableOn: "localhost" })).toBeNull();
+  });
+
+  it("refuses extra names without a password once the logbook is open to a network, saying why and what to do", () => {
+    for (const reachableOn of ["0.0.0.0", "192.168.1.20", "::", ""]) {
+      const message = exposureProblem({ ...base, reachableOn });
+      expect(message, reachableOn).toContain("open to the network");
+      expect(message).toContain("logbook.home.arpa");
+      expect(message).toContain("LOGBOOK_PASSWORD");
+    }
+  });
+
+  it("starts when open to a network with a password", () => {
+    expect(exposureProblem({ ...base, reachableOn: "0.0.0.0", signInOn: true })).toBeNull();
+  });
+
+  it("starts when the owner explicitly accepts the risk", () => {
+    expect(exposureProblem({ ...base, reachableOn: "0.0.0.0", override: true })).toBeNull();
+  });
+
+  it("has nothing to say when no extra names are allowed", () => {
+    expect(exposureProblem({ ...base, allowedHosts: [], reachableOn: "0.0.0.0" })).toBeNull();
   });
 });

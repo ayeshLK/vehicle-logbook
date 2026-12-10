@@ -9,22 +9,56 @@ and applies **exactly the same checks as the web screens**. An agent cannot stor
 
 ## Set it up
 
-1. Start the app (`npm start`, or `npm run serve` once the web screens are built).
+1. Start the logbook with Docker (see [Running with Docker](docker.md)). It serves everything, the agent endpoint included, over TLS only.
 2. Open **Agent** in the header (`#/agent`).
 3. **Create a token.** It is shown once. Copy it somewhere safe; only a scrambled version is kept, so it cannot be shown
    again. Creating another token replaces it and the old one stops working at once.
 4. Choose what the agent may do (see below). The default is **Read only**.
-5. Connect your agent to `http://127.0.0.1:3000/mcp`, sending the token as a bearer token. In Claude Code:
+5. Make sure the agent's computer **trusts the deployment's certificate** (see the next section), then connect your agent to
+   `https://logbook.home.arpa:8443/mcp` (or `https://localhost:8443/mcp`), sending the token as a bearer token. In Claude Code:
 
    ```
-   claude mcp add --transport http vehicle-logbook http://127.0.0.1:3000/mcp \
+   claude mcp add --transport http vehicle-logbook https://logbook.home.arpa:8443/mcp \
      --header "Authorization: Bearer <your token>"
    ```
 
    Other MCP clients need the same two things: the URL, and the header `Authorization: Bearer <your token>`.
 
-The app listens on your own computer only (127.0.0.1). It also refuses any request whose host or origin is not your own
-computer, so a web page you happen to visit cannot talk to it.
+The TLS port is published on your own computer only unless you open it to the network. The app also refuses any request whose
+host or origin is not one it knows, so a web page you happen to visit cannot talk to it. Both the encryption and the token are
+required: the token proves who is calling, and TLS keeps it, and your records, from being read on the way.
+
+## Trusting the certificate
+
+An agent host checks the server's certificate, as a browser does. The deployment makes its certificate with its own small certificate
+authority, so each agent host has to be told to trust that authority's **root certificate**. Export it once:
+
+```
+docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt ./logbook-root.crt
+```
+
+Then do one of these, depending on the host:
+
+- **Trust it in the operating system** (the steps for macOS, Windows and Linux are in [Running with Docker](docker.md)). Hosts that use
+  the system's trust store then work with no further setting.
+- **Point the host's runtime at the file.**
+  - **Node.js hosts, including Claude Code:** start them with `NODE_EXTRA_CA_CERTS=/full/path/logbook-root.crt` in the environment. This is
+    what `npm run smoke:agent` (the MCP client library) uses.
+  - **Codex:** start it with `CODEX_CA_CERTIFICATE=/full/path/logbook-root.crt` (Codex's documented setting; `SSL_CERT_FILE` is its
+    fallback). Add the server with the token held in an environment variable, so it is not written to a file:
+    `export LOGBOOK_AGENT_TOKEN=<your token>` then
+    `codex mcp add vehicle-logbook --url https://logbook.home.arpa:8443/mcp --bearer-token-env-var LOGBOOK_AGENT_TOKEN`.
+  - **Python hosts:** the equivalents are `SSL_CERT_FILE` or `REQUESTS_CA_BUNDLE`, which have not been tested.
+
+  The project's owner has connected **Claude Code and Codex** this way, both working (versions were not recorded). The environment variable
+  has to be set in the shell that starts the host. Other hosts have not been tried.
+
+If a host cannot be made to trust the root, **do not switch certificate checking off** (for example `NODE_TLS_REJECT_UNAUTHORIZED=0`):
+that removes the protection the encryption is for, since anything on the path could then pretend to be the logbook. Use another host.
+Installing the root lets that computer trust anything the deployment's authority signs, so install it only on computers you control.
+
+Running the app directly for development (`npm start`) serves plain HTTP on `http://127.0.0.1:3000/mcp`, on your computer only. That is
+for development; use the Docker deployment for real use.
 
 ## Access levels
 
@@ -98,16 +132,22 @@ charts, and appears in *Changes made by the agent*.
 
 ## Trying it without an agent
 
-`npm run smoke:agent` connects to the running app with the same client library agents use and walks through a read, a
-refused write and, when the level allows, a recorded charge:
+`npm run smoke:agent` connects to the running app with the same client library agents use, with certificate checking on, and walks
+through a read, a refused write and, when the level allows, a recorded charge:
 
 ```
-AGENT_URL=http://127.0.0.1:3000/mcp AGENT_TOKEN=<your token> npm run smoke:agent
+NODE_EXTRA_CA_CERTS=./logbook-root.crt AGENT_TOKEN=<your token> npm run smoke:agent
 ```
+
+It connects to `https://localhost:8443/mcp` unless you set `AGENT_URL` (for a development run: `AGENT_URL=http://127.0.0.1:3000/mcp`).
+Without the root it stops with a message saying the certificate is not trusted and how to fix it.
 
 ## Troubleshooting
 
 - **401 unauthorized**: the token is missing, mistyped, or was replaced. Create a new one and reconnect.
 - **"needs Write without delete access"**: raise the level on the Agent screen.
-- **403 forbidden**: the request was not addressed to this computer (for example through a proxy or another hostname). Use `127.0.0.1` or `localhost`.
+- **A certificate error ("unable to verify", "self-signed certificate in chain", "UNABLE_TO_GET_ISSUER_CERT_LOCALLY")**: the agent host does
+  not trust the deployment's root certificate yet; see *Trusting the certificate*.
+- **403 forbidden or 421 "Misdirected request"**: the request was addressed to a name the deployment does not answer to. Use `logbook.home.arpa`,
+  `localhost`, or a name you added in `LOGBOOK_HOSTS`.
 - **The agent invents a spelling**: ask it to use `lookup_names` first; the tool descriptions already tell it to.
