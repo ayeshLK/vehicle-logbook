@@ -1,0 +1,52 @@
+# Tasks
+
+## 1. Spike: can the TLS port be 443?
+
+- [ ] 1.1 On the owner's container runtime (Rancher Desktop on macOS), start a throwaway container that publishes host port 443 on 127.0.0.1 and verify a request to it from the host succeeds; record the result and any setting or right that was needed in design.md (decision D6)
+- [ ] 1.2 If 443 cannot be bound without unreasonable steps, change the default to 8443 in design.md, the spec's "Standard HTTPS port by default" requirement and this task list before going on, and verify `openspec validate https-only-deployment --strict` still passes
+
+## 2. Sign-in follows exposure (application)
+
+- [ ] 2.1 Pass the address the TLS port is published on from the compose files to the application, and change the startup refusal so an extra allowed host without a password is refused only when that address is not loopback; verify unit tests for: default (loopback, no password) starts, wide address without password refuses with the explanatory message, wide address with a 12+ character password starts, and the explicit override still works
+- [ ] 2.2 Update the configuration table in README.md and docs/docker.md for the changed rule and verify the described behaviour matches a manual run of each case
+
+## 3. Compose: private network and one published port
+
+- [ ] 3.1 In docker-compose.yml, publish only the TLS port, put the logbook on an internal-only network shared with Caddy, give Caddy a second network for the published port, and remove the plain-HTTP port; verify `docker compose config` is valid and a connection to the old plain port on the host is refused
+- [ ] 3.2 Make the same changes in docker-compose-dev.yml and verify the compose-agreement check in CI's container job still passes (run its comparison locally)
+- [ ] 3.3 Verify the spec's isolation scenarios against the running stack: a container outside the deployment cannot connect to the logbook, and with outbound access unavailable the logbook starts, serves, makes a verified backup and passes its integrity check (`logbook check`); fix anything that needs outbound access
+- [ ] 3.4 Verify the host exposes only the TLS port by listing the published ports of the running stack (`docker compose ps`/`docker compose port`) and checking the loopback-only default and the wide-address option
+
+## 4. Name and certificate
+
+- [ ] 4.1 Make `logbook.home.arpa` the default value of the hosts setting, feeding Caddy's site names and the application's host allow-list from that one setting, in both compose files; verify with `openssl s_client` that the served certificate covers the name and `localhost`
+- [ ] 4.2 Verify an unknown name is refused, a plain request addressed to the deployment name is refused with the HTTPS-required message (send it from inside the logbook container), and that adding a name to the setting adds it to both the certificate and the allow-list
+- [ ] 4.3 Make 443 the default TLS port (or 8443 if task 1.2 decided so), keeping it configurable; verify the default address works with no port number and a custom port serves on that port only
+
+## 5. Agent endpoint over TLS
+
+- [ ] 5.1 Update `scripts/agent-smoke.mts` to default to the TLS address and to work with a root certificate file supplied through the standard Node variable; verify it passes against the running stack with the exported root
+- [ ] 5.2 Verify the spec scenarios: with the root trusted the call succeeds with verification on, without it the connection fails on the certificate, and without a token it is refused over TLS
+- [ ] 5.3 Update docs/agent.md with the TLS address and how each kind of agent host is made to trust the root (operating-system trust, or the host's certificate setting); verify the steps by following them on this machine with at least one real agent host the owner uses, and record which hosts were tried
+
+## 6. Documentation
+
+- [ ] 6.1 Rewrite the start section of docs/docker.md and the Docker quick start in README.md around `https://logbook.home.arpa`: the hosts entry for macOS, Linux and Windows, how other devices get the name (router DNS or their own hosts entry), exporting the root and checking its fingerprint; verify by following it on this machine from a stack with no existing trust
+- [ ] 6.2 Label the non-Docker runs (`npm start`, the demo, the dev server) as plain HTTP for development, bound to loopback, in README.md and docs/usage.md; verify a search for the old plain address finds only development contexts and that a direct run listens on 127.0.0.1 only
+- [ ] 6.3 Update docs/releasing.md and docs/docker.md "What has been tested" to match, and verify no document still tells a user to use the removed plain port
+
+## 7. CI and release checks
+
+- [ ] 7.1 Change the CI container job's health checks to the TLS address, using the root exported from the Caddy container and a name resolution flag, so the trust path is exercised; verify the job passes on a pull request
+- [ ] 7.2 Change the release workflow's post-publish check the same way and add the agent smoke test over TLS if it can obtain a token in CI; verify with actionlint and the next release run
+- [ ] 7.3 Confirm the existing folder-mount check in CI still passes (it runs the image directly, not through the proxy)
+
+## 8. End-to-end check
+
+- [ ] 8.1 On a clean browser profile, follow the finished guide start to finish (hosts entry, start the stack, trust the root, open `https://logbook.home.arpa`) and verify the logbook loads with no warning; then connect the owner's real agent host over TLS and verify a call succeeds
+- [ ] 8.2 Run the full test suite, type checks, licence check and `openspec validate https-only-deployment --strict`, and verify all pass
+
+## Workflow follow-up
+
+- Release through the normal process (a breaking change in a 0.x version) and note the new address and hosts-entry step in the release notes.
+- Archive the change once the checks above are done.
