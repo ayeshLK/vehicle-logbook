@@ -51,7 +51,7 @@ export interface Row {
 }
 
 /** A number box keeps what was typed when it is not a number, so the server can refuse it instead of it being read as "clear". */
-type Numeric = number | string;
+export type Numeric = number | string;
 
 export interface ReadingUpdate {
   id: string;
@@ -131,14 +131,14 @@ export function formFromRecord(record: ServiceRecord, defaultCurrency: string): 
 }
 
 /** A number as typed: a number when it is one, the text itself otherwise (see Numeric). */
-function typedNumber(text: string): Numeric | undefined {
+export function typedNumber(text: string): Numeric | undefined {
   const n = numberOrUndefined(text);
   if (n === undefined) return undefined;
   return Number.isNaN(n) ? text.trim() : n;
 }
 
 /** Optional text: undefined when unchanged, otherwise the trimmed new text, or null when it was cleared. */
-function textChange(saved: string | null, typed: string): string | null | undefined {
+export function textChange(saved: string | null, typed: string): string | null | undefined {
   const next = typed.trim();
   if (next === (saved ?? "").trim()) return undefined;
   return next === "" ? null : next;

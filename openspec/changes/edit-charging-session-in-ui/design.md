@@ -29,7 +29,7 @@ How the energy into the battery was determined matters. A car that shows only a 
 
 **D5. The battery-energy box carries the basis.** For a worked-out charge the box starts empty and a note says the energy was worked out from the battery levels; for a measured charge it is filled in kWh. What is sent: a typed number that differs from the saved measured value sends that number (which the core records as measured); emptying the box of a measured charge sends `null` (the core works it out from the levels, or refuses with a message beside the field if the levels are missing); an untouched box sends nothing, so a worked-out charge stays worked out. Changing a level of a worked-out charge needs no special handling, because the core already works the energy out again. *Alternative:* pre-filling the worked-out figure; rejected because saving any edit would then silently turn it into a measured one.
 
-**D6. Times are compared as instants.** A charge's start is stored as an ISO time in UTC; the form shows it in local time through the same date-time input as logging. The start is sent only if the instant the owner entered differs from the saved one, so a difference in seconds or formatting is never a change. A small `isoToInput` helper sits next to the existing `inputToIso`.
+**D6. Times are compared at the form's own precision.** A charge's start is stored as an ISO time in UTC; the form shows it in local time to the minute through the same date-time input as logging. The start is sent only when the box differs from what the saved time shows, so a saved time that has seconds, or any difference in formatting, is never read as a change. Two small helpers, `isoToInput` next to the existing `inputToIso`, convert between the two; they are tested under several time zones, including ones with half-hour and 45-minute offsets.
 
 **D7. Optional values clear to `null`.** The battery levels, peak power, temperature and cost are cleared by emptying their boxes. A cost is entered in whole currency units with its currency, as when logging.
 
@@ -42,7 +42,7 @@ How the energy into the battery was determined matters. A car that shows only a 
 - **The worked-out/measured handling is the subtle part** → tested at three levels: the helper (each rule in D5), the route (the core's answers for each rule), and in a real browser on a worked-out charge created for the purpose, since the sample data's charges are measured.
 - **Editing a charge's odometer can move it between other readings** → the core's checks already compare with both neighbours and are tested; this change adds a browser check of a warning on an edit.
 - **A long list on a phone** → rows are compact and the screen shows 25 at a time; checked at a phone width.
-- **Time zones** → comparing instants (D6) and a browser check against a sample charge's displayed time.
+- **Time zones** → comparing at the form's precision (D6), unit tests run under five zones, and a browser check against a sample charge's displayed time.
 - **No audit entry for an edit** → accepted for now; the planned change that audits screen changes will cover it.
 
 ## Migration Plan

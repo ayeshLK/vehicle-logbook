@@ -55,6 +55,13 @@ export function nowForInput(): string {
   return d.toISOString().slice(0, 16);
 }
 
+/** The value a datetime-local input shows for an ISO (UTC) timestamp: local time, to the minute. The reverse of inputToIso. */
+export function isoToInput(iso: string): string {
+  const d = new Date(iso);
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
 /** The ISO (UTC) timestamp for a datetime-local input value. */
 export function inputToIso(value: string): string {
   return new Date(value).toISOString();

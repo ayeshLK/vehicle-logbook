@@ -6,7 +6,7 @@
 
 ## 2. Screens: the helper that turns a charge form into an edit
 
-- [ ] 2.1 Add `isoToInput` next to `inputToIso`, add the missing fields (peak power, temperature, vehicle) to the web's charge type, and add the pure helper that fills the form from a saved charge and turns the form back into only what changed; verify tests of its output for: no change giving an empty change set, a changed odometer alone, a start time compared as an instant, each battery-energy rule (worked-out box untouched, number typed over a worked-out charge, measured box emptied, measured value changed), an optional value cleared, a changed and a cleared cost, a cleared source name, and text in a number box kept as typed
+- [x] 2.1 Add `isoToInput` next to `inputToIso`, add the missing fields (peak power, temperature, vehicle) to the web's charge type, and add the pure helper that fills the form from a saved charge and turns the form back into only what changed; verify tests of its output for: no change giving an empty change set, a changed odometer alone, a start time compared as an instant, each battery-energy rule (worked-out box untouched, number typed over a worked-out charge, measured box emptied, measured value changed), an optional value cleared, a changed and a cleared cost, a cleared source name, and text in a number box kept as typed
 
 ## 3. Screens: edit a charge
 
