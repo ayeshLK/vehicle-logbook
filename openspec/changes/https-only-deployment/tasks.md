@@ -32,19 +32,19 @@
 ## 6. Documentation
 
 - [ ] 6.1 Rewrite the start section of docs/docker.md and the Docker quick start in README.md around `https://logbook.home.arpa`: the hosts entry for macOS, Linux and Windows, how other devices get the name (router DNS or their own hosts entry), exporting the root and checking its fingerprint, and a troubleshooting note that a `404 page not found` from another server on the TLS port means something else owns that port (for example a container runtime's own ingress on 443); verify by following it on this machine from a stack with no existing trust
-- [ ] 6.2 Label the non-Docker runs (`npm start`, the demo, the dev server) as plain HTTP for development, bound to loopback, in README.md and docs/usage.md; verify a search for the old plain address finds only development contexts and that a direct run listens on 127.0.0.1 only
+- [x] 6.2 Label the non-Docker runs (`npm start`, the demo, the dev server) as plain HTTP for development, bound to loopback, in README.md and docs/usage.md; verify a search for the old plain address finds only development contexts and that a direct run listens on 127.0.0.1 only
 - [x] 6.3 Update docs/releasing.md and docs/docker.md "What has been tested" to match, and verify no document still tells a user to use the removed plain port
 
 ## 7. CI and release checks
 
-- [ ] 7.1 Change the CI container job's health checks to the TLS address, using the root exported from the Caddy container and a name resolution flag, so the trust path is exercised; verify the job passes on a pull request
+- [x] 7.1 Change the CI container job's health checks to the TLS address, using the root exported from the Caddy container and a name resolution flag, so the trust path is exercised; verify the job passes on a pull request
 - [ ] 7.2 Change the release workflow's post-publish check the same way and add the agent smoke test over TLS if it can obtain a token in CI; verify with actionlint and the next release run
-- [ ] 7.3 Confirm the existing folder-mount check in CI still passes (it runs the image directly, not through the proxy)
+- [x] 7.3 Confirm the existing folder-mount check in CI still passes (it runs the image directly, not through the proxy)
 
 ## 8. End-to-end check
 
 - [ ] 8.1 On a clean browser profile, follow the finished guide start to finish (hosts entry, start the stack, trust the root, open `https://logbook.home.arpa`) and verify the logbook loads with no warning; then connect the owner's real agent host over TLS and verify a call succeeds
-- [ ] 8.2 Run the full test suite, type checks, licence check and `openspec validate https-only-deployment --strict`, and verify all pass
+- [x] 8.2 Run the full test suite, type checks, licence check and `openspec validate https-only-deployment --strict`, and verify all pass
 
 ## Workflow follow-up
 
