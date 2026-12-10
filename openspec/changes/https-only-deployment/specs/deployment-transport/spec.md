@@ -107,16 +107,20 @@ The deployment SHALL start without a sign-in password when the TLS port is publi
 - **WHEN** the owner publishes the TLS port on all addresses and sets a password of at least 12 characters
 - **THEN** it starts and asks for the password
 
-### Requirement: Standard HTTPS port by default
-The TLS port SHALL default to 443, so the default address needs no port number, and SHALL be configurable.
+### Requirement: Default TLS port
+The TLS port SHALL default to 8443 and SHALL be configurable, including to 443.
 
 #### Scenario: Default address
 - **WHEN** the owner uses the default settings
+- **THEN** the logbook is served at `https://logbook.home.arpa:8443`
+
+#### Scenario: Standard port
+- **WHEN** the owner sets the TLS port to 443 on a host where that port is free
 - **THEN** `https://logbook.home.arpa` works without a port number
 
 #### Scenario: Custom port
 - **WHEN** the owner sets a different TLS port
-- **THEN** the logbook is served on that port and not on 443
+- **THEN** the logbook is served on that port and not on 8443
 
 ### Requirement: Trust steps are documented
 The deployment guide SHALL explain how to make a device trust the deployment's certificate authority, how to verify the root's fingerprint, how an agent host is made to trust it, and how a device obtains the deployment's name.

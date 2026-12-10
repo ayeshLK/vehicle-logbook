@@ -11,7 +11,7 @@ The application refuses to start when extra allowed host names are configured wi
 **Goals:**
 - From outside the container network, the only reachable listener is TLS, in the Docker deployment, with no exception for loopback or for the agent endpoint.
 - The application is reachable only through the proxy.
-- A stable, memorable default address, `https://logbook.home.arpa`, that works without a port number where the runtime allows it.
+- A stable, memorable default address, `https://logbook.home.arpa:8443`, that drops the port number when the owner sets the TLS port to 443 on a host where it is free.
 - Keep the application's code change as small as the requirement allows.
 
 **Non-Goals:**
@@ -31,7 +31,7 @@ The application refuses to start when extra allowed host names are configured wi
 
 **D5. The password requirement follows exposure, not the name.** With a default name, the allow-list is never empty, so the existing startup refusal ("extra hosts need a sign-in password") would fail every first run. The refusal exists to stop opening the logbook to a network without a sign-in; whether the logbook is open to a network is decided by the address the compose file publishes the TLS port on (`LOGBOOK_BIND`, loopback by default). The compose files pass that address to the application, and the refusal applies only when it is not a loopback address. *Alternatives:* leave the refusal and make the default name need a password (a worse first run, and contradicts the accepted first-run cost, which is only the certificate warning); set the "insecure network" override by default (misleading and it disables the check where it matters). This is the one required application change.
 
-**D6. Port 443 is the default, behind a spike.** `https://logbook.home.arpa` with no port needs the host port to be 443. Binding it can need extra rights on some container runtimes, notably on macOS. The first task checks it on the owner's runtime; if it cannot work, the default falls back to 8443 and the documented address carries the port. The port stays configurable either way.
+**D6. The default TLS port is 8443.** A port-free address needs the host port to be 443. The spike on the owner's runtime (Rancher Desktop on macOS) found that privileged ports can be published without extra rights (a test on 444 worked), but 443 is already held by the runtime's own forwarder to the Kubernetes ingress (Traefik). Publishing 443 then looks successful (the container is Up and Docker lists the mapping) while requests to the host's 443 are answered by the other service with a `404`. Freeing it would mean disabling Kubernetes, which is not a reasonable requirement for this application, so the default is 8443 and the address carries the port. The port stays configurable: setting 443 on a host where it is free gives the port-free address, and the documentation says what a 404 from another server on that port means. *Alternative:* 443 by default, which would fail confusingly on the owner's own machine.
 
 **D7. Development runs are unchanged and labelled.** `npm start`, the demo and the dev server stay plain HTTP bound to the loopback address and keep the loopback-only host guard, and the documentation says they are for development. Real use is the Docker deployment. *Alternatives:* refuse to start without TLS files, or add TLS to the application: both add friction or code for a mode that is not a deployment.
 
@@ -43,7 +43,7 @@ The application refuses to start when extra allowed host names are configured wi
 
 - **Agent hosts may not trust the local authority** → documented steps per host kind, tested against the host the owner actually uses; the smoke script takes the root file so the trust path is exercised.
 - **Whoever trusts Caddy's root trusts anything it signs** → documented: install it only on devices the owner controls, keep the Caddy data volume private.
-- **Port 443 may not bind on some runtimes** → the spike in the first task and the 8443 fallback (D6).
+- **Port 443 can be silently owned by something else** → the default is 8443 (D6), and the documentation covers recognising and resolving a clash.
 - **The internal network blocks something the logbook needs** → verify in the stack test that it starts, serves, backs up and passes its integrity check with no outbound access.
 - **Existing agent configurations stop working** → accepted (0.x, no users); the release notes and the agent guide give the new address.
 - **A hosts entry covers only one computer** → documented routes for other devices; not solved here.
