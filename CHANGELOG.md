@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.3.0](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.2.0...vehicle-logbook-v0.3.0) (2026-12-10)
+
+
+### ⚠ BREAKING CHANGES
+
+* serve the deployment over TLS only, with the name logbook.home.arpa ([#16](https://github.com/ayeshLK/vehicle-logbook/issues/16))
+
+### Features
+
+* serve the deployment over TLS only, with the name logbook.home.arpa ([#16](https://github.com/ayeshLK/vehicle-logbook/issues/16)) ([7125612](https://github.com/ayeshLK/vehicle-logbook/commit/712561203fd3b5c4754e13ffde86602c93e5c8ff))
+
+
+### Documentation
+
+* add status badges to the README ([#20](https://github.com/ayeshLK/vehicle-logbook/issues/20)) ([161cd45](https://github.com/ayeshLK/vehicle-logbook/commit/161cd45cf88536e2d95e7c9ea683edb7502b9ac9))
+* explain starting the logbook automatically after a restart ([#21](https://github.com/ayeshLK/vehicle-logbook/issues/21)) ([f70905a](https://github.com/ayeshLK/vehicle-logbook/commit/f70905a0f844ac12442b85e6eba91a2f3266c812))
+* make Docker the quick start and publish the compose file with each release ([#19](https://github.com/ayeshLK/vehicle-logbook/issues/19)) ([d69fcc7](https://github.com/ayeshLK/vehicle-logbook/commit/d69fcc7f8f8e83d706498c4af381be67e9be92e6))
+
 ## [0.2.0](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.1.0...vehicle-logbook-v0.2.0) (2026-12-09)
 
 
