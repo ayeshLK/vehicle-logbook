@@ -22,7 +22,7 @@
 
 ## 5. Final checks
 
-- [ ] 5.1 Run the full test suite, both type checks, the licence check and `openspec validate edit-service-record-in-ui --strict`, and verify all pass
+- [x] 5.1 Run the full test suite, both type checks, the licence check and `openspec validate edit-service-record-in-ui --strict`, and verify all pass
 
 ## Workflow follow-up
 
