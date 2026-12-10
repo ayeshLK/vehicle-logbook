@@ -17,6 +17,7 @@ import { get, write } from "./api";
 import { formatDate, formatDistance, formatMoney, numberOrUndefined } from "./format";
 import type { FieldIssue, ServiceRecord, ServiceSuggestions, Vehicle, Warning } from "./types";
 import { Card, Input, OtherIssues, Segmented, SuccessMark, Textarea, WarningsPanel, issueFor } from "./ui";
+import type { Row, SelectedType, VisitFields } from "./serviceEdit";
 
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -27,22 +28,6 @@ const QUICK_KEYS: Array<{ label: string; key: string; unit: string }> = [
   { label: "Min cell voltage", key: "min cell voltage", unit: "V" },
   { label: "Max cell voltage", key: "max cell voltage", unit: "V" },
 ];
-
-interface SelectedType {
-  name: string;
-  nextDueOdometer: string;
-  nextDueDate: string;
-}
-
-interface Row {
-  id: number;
-  key: string;
-  value: string;
-  unit: string;
-  group: string;
-  phase: string;
-  more: boolean;
-}
 
 interface UploadResult {
   name: string;
@@ -55,7 +40,7 @@ const today = () => {
   return d.toISOString().slice(0, 10);
 };
 
-const emptyVisit = () => ({
+const emptyVisit = (): VisitFields => ({
   date: today(),
   odometer: "",
   provider: "",
