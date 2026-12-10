@@ -1,5 +1,11 @@
 # Vehicle Logbook
 
+[![CI](https://github.com/ayeshLK/vehicle-logbook/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ayeshLK/vehicle-logbook/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/package-json/v/ayeshLK/vehicle-logbook)](https://github.com/ayeshLK/vehicle-logbook/releases)
+[![Container image: ghcr.io, linux/amd64 and arm64](https://img.shields.io/badge/ghcr.io-linux%2Famd64%20%7C%20arm64-2496ED?logo=docker&logoColor=white)](https://github.com/ayeshLK/vehicle-logbook/pkgs/container/vehicle-logbook)
+[![Node.js version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FayeshLK%2Fvehicle-logbook%2Fmain%2Fpackage.json&query=%24.engines.node&label=node&logo=nodedotjs&logoColor=white)](https://nodejs.org)
+[![Licence: Apache-2.0](https://img.shields.io/github/license/ayeshLK/vehicle-logbook)](LICENSE)
+
 A personal logbook for your electric vehicle. Record charges, weekly checks and garage visits; see what is due, how efficiently
 you drive, and how the battery is trending. It runs on your own computer and keeps everything there, under your control: no
 account, no cloud.
