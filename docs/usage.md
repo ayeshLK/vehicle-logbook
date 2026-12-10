@@ -10,7 +10,8 @@ npm install          # once
 npm start            # builds the screens and starts the app
 ```
 
-Open **http://127.0.0.1:3000** in your browser. The app answers only to your own computer. Your data lives in `./data`
+Open **http://127.0.0.1:3000** in your browser. This is the development setup (plain HTTP, on your own computer only); for real use run it with
+Docker and open **https://localhost:8443** (see [Running with Docker](docker.md)). The app answers only to your own computer. Your data lives in `./data`
 (change it with `DATA_DIR=/some/folder npm start`). Stop it with Ctrl+C. See `docs/portability.md` for backups and
 `docs/agent.md` for letting an AI agent record things for you.
 

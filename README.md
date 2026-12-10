@@ -20,14 +20,15 @@ It works on a laptop and in a phone browser, in light or dark.
 
 ## Quick start
 
-You need [Node.js](https://nodejs.org) 26 or newer (the current LTS line).
+To run it for real, use [Docker](#with-docker) below, which serves everything over HTTPS. This section runs the app directly, as a
+**development** setup: plain HTTP, on this computer only. You need [Node.js](https://nodejs.org) 26 or newer (the current LTS line).
 
 ```
 npm install
 npm start
 ```
 
-Then open **http://127.0.0.1:3000** and add your vehicle. Your data is kept in `./data` (set `DATA_DIR` to put it elsewhere).
+Then open **http://127.0.0.1:3000** (development only; it is not encrypted, which is fine because it never leaves this computer) and add your vehicle. Your data is kept in `./data` (set `DATA_DIR` to put it elsewhere).
 To look around with sample data first:
 
 ```
@@ -44,9 +45,9 @@ curl -fsSLO https://raw.githubusercontent.com/ayeshLK/vehicle-logbook/main/docke
 docker compose up -d
 ```
 
-This starts the logbook with **HTTPS** in front of it (Caddy). Open **https://localhost:8443** (your browser warns until you trust the
-certificate once; see [Running with Docker](docs/docker.md)) or, straight away, **http://127.0.0.1:3000**, which is reachable from
-this computer only. That file pulls the ready-made release image (Intel/AMD and ARM), so there is nothing to build, and your records are
+This starts the logbook with **HTTPS** in front of it (Caddy), and HTTPS is the only way in: open **https://localhost:8443** (your
+browser warns until you trust the certificate once), or, once the name is set up, **https://logbook.home.arpa:8443**. There is no
+plain-HTTP port. See [Running with Docker](docs/docker.md) for the name, the certificate and agents. That file pulls the ready-made release image (Intel/AMD and ARM), so there is nothing to build, and your records are
 kept in Docker volumes, backups included, and survive upgrades. To build from source instead, use `docker-compose-dev.yml`; see
 [Running with Docker](docs/docker.md).
 
