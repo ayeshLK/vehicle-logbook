@@ -36,6 +36,8 @@ services:
       LOGBOOK_PASSWORD: ${LOGBOOK_PASSWORD:-}
       # Other names the logbook answers to (comma-separated), for example logbook.home, 192.168.1.20. Needs LOGBOOK_PASSWORD.
       ALLOWED_HOSTS: ${LOGBOOK_HOSTS:-}
+      # Where the TLS port is published (below). The app needs a sign-in password only when this is not this computer alone.
+      LOGBOOK_PUBLISH_ADDRESS: ${LOGBOOK_BIND:-127.0.0.1}
       # Caddy (below) terminates HTTPS and says so in X-Forwarded-Proto; the app believes only a proxy it is told to trust.
       TRUST_PROXY: "true"
     volumes:

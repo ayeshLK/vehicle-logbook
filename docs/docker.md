@@ -87,8 +87,9 @@ certificate. You get a password page first.
 - **The app enforces HTTPS.** For any name other than this computer's own, it refuses plain HTTP with a message. The plain-HTTP address
   on `127.0.0.1:3000` works only because it never leaves the computer. (`ALLOW_PLAIN_HTTP=true` switches the check off, only for a
   network you fully trust; I would not use it.)
-- **Without a password, `LOGBOOK_HOSTS` is refused** and the container will not start, so the logbook cannot be opened up by
-  accident.
+- **Opening it to the network needs a password.** With the TLS port on this computer only (the default), the extra names need no
+  password. If you publish it on a wider address (`LOGBOOK_BIND=0.0.0.0`) and have extra names without `LOGBOOK_PASSWORD`, the container
+  will not start, so the logbook cannot be opened up by accident.
 
 ### What the sign-in does
 
@@ -176,7 +177,7 @@ from. Set `COMPOSE_FILE=docker-compose-dev.yml` in your shell to drop the `-f` f
 | `LOGBOOK_HTTP_PORT` | `3000` | The plain-HTTP port on this computer only (delete that line in the compose file to remove it) |
 | `LOGBOOK_BIND` | `127.0.0.1` | The address the HTTPS port is published on; `0.0.0.0` opens it to your network |
 | `LOGBOOK_PASSWORD` | none | Turns on sign-in; at least 12 characters |
-| `LOGBOOK_HOSTS` | none | Extra names or addresses it answers to, comma-separated (needs a password) |
+| `LOGBOOK_HOSTS` | none | Extra names or addresses it answers to, comma-separated (needs a password when `LOGBOOK_BIND` is wider than this computer) |
 | `LOGBOOK_DEFAULT_SNI` | `localhost` | The address to use when you open it by IP |
 | `LOGBOOK_VERSION` | the release named in the file | The release image to run |
 | `LOGBOOK_ACME_EMAIL` | none | Only for the real-domain setup, which requires it |
@@ -258,8 +259,8 @@ the token is created on the **Agent** screen and kept in the data volume.
 
 - **"Your connection is not private" / certificate warning:** the device does not trust Caddy's root certificate yet; see above.
 - **"This address must be used over HTTPS":** you reached the app by a network name over plain HTTP. Use the `https://` address.
-- **The container will not start and mentions `LOGBOOK_HOSTS` or `ALLOWED_HOSTS`:** you set hosts without a password. Set
-  `LOGBOOK_PASSWORD` (12 or more characters).
+- **The container will not start and says it is "open to the network":** you published the TLS port on a wider address with extra names
+  and no password. Set `LOGBOOK_PASSWORD` (12 or more characters), or set `LOGBOOK_BIND` back to `127.0.0.1`.
 - **403 "only answers requests addressed to this computer":** the name in the address is not in `LOGBOOK_HOSTS`.
 - **"cannot write there" and the container exits:** a folder you mounted is not writable by user id 1000; see *Using a folder instead of
   volumes*.

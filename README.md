@@ -53,9 +53,10 @@ kept in Docker volumes, backups included, and survive upgrades. To build from so
 ## Security: it is for your own computer
 
 By default the app has no sign-in. It listens only on `127.0.0.1` and refuses any request that is not addressed to your own
-computer, so a web page you visit cannot reach it. To use it from a phone or another device, turn on the sign-in by setting
-`LOGBOOK_PASSWORD` and list the names it should answer to in `ALLOWED_HOSTS`. The app then refuses to answer other devices without a
-password, **and refuses plain HTTP for any name other than this computer's own**: it must be served over HTTPS. The Docker setup does
+computer, so a web page you visit cannot reach it. Extra names it answers to are listed in `ALLOWED_HOSTS`; while the app is reachable
+from this computer only, they need no password. To use it from a phone or another device, set `LOGBOOK_PASSWORD`: the app refuses to
+start if it is open to a network and answers to extra names without one. **It also refuses plain HTTP for any name other than this
+computer's own**: it must be served over HTTPS. The Docker setup does
 this for you (see [Running with Docker](docs/docker.md)). The agent endpoint is separate and needs a token you create on the **Agent**
 screen.
 
@@ -84,7 +85,8 @@ Set these as environment variables when starting the app.
 | `BACKUP_KEEP` | `7` | How many verified backups to keep |
 | `BACKUP_DIR` | `<DATA_DIR>/backups` | Where backups go |
 | `LOGBOOK_PASSWORD` | none | Turns on sign-in (at least 12 characters); or `LOGBOOK_PASSWORD_FILE` for a file holding it |
-| `ALLOWED_HOSTS` | none | Extra host names the app answers to. It refuses to start with this set unless a password is set |
+| `ALLOWED_HOSTS` | none | Extra host names the app answers to. If the app is open to a network (see `LOGBOOK_PUBLISH_ADDRESS`), it refuses to start with this set unless a password is set |
+| `LOGBOOK_PUBLISH_ADDRESS` | the `HOST` address | The address the app is published or bound on, as far as the sign-in rule is concerned. The Docker setup fills it from `LOGBOOK_BIND`. A loopback address (`127.0.0.1`, `::1`, `localhost`) means this computer only |
 | `TRUST_PROXY` | none | `true` only behind a reverse proxy that sets `X-Forwarded-For` and `X-Forwarded-Proto` (the Docker setup does) |
 | `ALLOW_PLAIN_HTTP` | none | `true` allows plain HTTP under non-local names, only for a network you fully trust; not recommended |
 

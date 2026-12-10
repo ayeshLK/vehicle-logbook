@@ -40,6 +40,27 @@ export function parseAllowedHosts(value: string | undefined): string[] {
   return entries;
 }
 
+/** Whether an address (a bind or publish address) can only be reached from this computer. */
+export function isLoopbackAddress(address: string | undefined): boolean {
+  const a = (address ?? "").trim().toLowerCase();
+  return a === "localhost" || a === "::1" || a === "[::1]" || /^127(\.\d{1,3}){3}$/.test(a);
+}
+
+/**
+ * The rule behind "extra host names need a sign-in": it is about who can reach the logbook, not about the names. Returns the
+ * message to stop with, or null when starting is fine. Extra names are fine without a password while the logbook is reachable
+ * only from this computer; once it is open to a network they need the sign-in, unless the owner says they trust that network.
+ * `reachableOn` is the address the logbook is published or bound on.
+ */
+export function exposureProblem(options: { allowedHosts: string[]; signInOn: boolean; reachableOn: string; override: boolean }): string | null {
+  if (options.allowedHosts.length === 0 || options.signInOn || options.override || isLoopbackAddress(options.reachableOn)) return null;
+  return (
+    `The logbook is open to the network (published on ${options.reachableOn || "all addresses"}) and answers to extra host names (${options.allowedHosts.join(", ")}) without a sign-in: ` +
+    "anyone on the network could read, change or export your records.\n" +
+    "Set LOGBOOK_PASSWORD (at least 12 characters) to require sign-in, keep it reachable from this computer only, or set ALLOW_INSECURE_NETWORK=true only on a network you fully trust."
+  );
+}
+
 /** A check for requests, accepting this computer's own names plus any extra hosts given. */
 export function createRequestGuard(extraHosts: string[] = []): (host: string | undefined, origin: string | undefined) => boolean {
   const allowed = new Set([...LOCAL_HOSTS, ...extraHosts.map((h) => h.toLowerCase())]);
