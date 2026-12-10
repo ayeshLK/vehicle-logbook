@@ -16,7 +16,7 @@
 
 ## 4. Documentation
 
-- [ ] 4.1 Update `docs/usage.md` to describe the Charges screen and editing a charge (what can be changed, how the battery energy is kept, that deleting a charge is not available from the screens); verify by following the described steps on sample data
+- [x] 4.1 Update `docs/usage.md` to describe the Charges screen and editing a charge (what can be changed, how the battery energy is kept, that deleting a charge is not available from the screens); verify by following the described steps on sample data
 
 ## 5. Final checks
 
