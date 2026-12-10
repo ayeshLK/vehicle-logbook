@@ -225,6 +225,29 @@ from. Set `COMPOSE_FILE=docker-compose-dev.yml` in your shell to drop the `-f` f
 
 Set them in your shell or in a `.env` file next to `docker-compose.yml`.
 
+## Starting automatically after a restart
+
+Both containers are set to `restart: unless-stopped`, so **Docker brings them back whenever Docker itself starts**, with no change to the
+logbook. What decides whether that happens after a restart is whether Docker starts on its own:
+
+- **Docker Desktop (macOS, Windows):** *Settings → General → "Start Docker Desktop when you sign in"*.
+- **Rancher Desktop:** *Preferences → Application → General → "Automatically start at login"* (the wording may differ by version). It is
+  **off by default.**
+- **Linux:** `sudo systemctl enable docker.service containerd.service` once; the engine then starts at boot, before anyone logs in.
+
+Things to know:
+
+- **Desktop apps start at login, not at power-on.** After a restart the logbook is back once you have signed in and the app has started
+  Docker. For a machine that must serve it with nobody at the keyboard, use Linux, or enable automatic login.
+- **`unless-stopped` remembers a manual stop.** If you ran `docker compose stop` or `docker compose down` before the restart, the containers
+  stay stopped afterwards. Run `docker compose up -d` (or `start`) to bring them back. Run it once after installing, too.
+- **Your records are not affected either way:** they are in Docker volumes, which survive restarts.
+- **Caddy can start a few seconds before the logbook is healthy** and answer `502` for a moment. It settles by itself.
+
+To check after a restart, run `docker compose ps` in the setup folder (both services running) and open the address. What has been
+checked: the restart policy in the compose file. An actual restart of a machine has not been run by me; try it once and tell me if anything
+differs.
+
 ## Backups: copy them off this machine
 
 A backup in a Docker volume on the same disk does not survive that disk failing. Copy the backups somewhere else now and then:
@@ -322,6 +345,7 @@ Connect your agent to `https://logbook.home.arpa:8443/mcp` (or `https://localhos
 | Linux on Intel/AMD | Run on every change by CI: the stack starts, answers over HTTP and HTTPS, runs as a non-root user, and host folder mounts behave as described above |
 | `docker-compose.yml` with a published image | Pulled from the registry and run by hand on Apple silicon for 0.1.0, **before** the TLS-only change, so the current file has not been run with a published image yet. From the next release on, CI pulls each published image and starts it through this file on Linux/Intel, then checks both platforms exist |
 | `docker-compose-dev.yml` in CI | Run on every change on Linux/Intel (from the checks being moved to the TLS address) |
+| Starting after a machine restart | The restart policy is in the compose file and Rancher Desktop's start-at-login setting was read (it was off); a real restart has not been tried |
 | `docker/docker-compose.domain.yml` (real domain) | Renders and its Caddy configuration validates; not run against Let's Encrypt |
 | ARM image on other hardware | Built on every push to `main`; not yet run on a Raspberry Pi or other ARM Linux |
 | Windows (WSL 2 or Docker Desktop) | Not tested |
