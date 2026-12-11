@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.2](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.4.1...vehicle-logbook-v0.4.2) (2026-12-11)
+
+
+### Documentation
+
+* let Claude Code read AGENTS.md ([#34](https://github.com/ayeshLK/vehicle-logbook/issues/34)) ([d2d078c](https://github.com/ayeshLK/vehicle-logbook/commit/d2d078cfb7cc01d7b8e342637fe6847131f62816))
+
 ## [0.4.1](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.4.0...vehicle-logbook-v0.4.1) (2026-12-11)
 
 
