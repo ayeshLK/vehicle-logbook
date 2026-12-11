@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.0](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.3.0...vehicle-logbook-v0.4.0) (2026-12-11)
+
+
+### Features
+
+* edit a charging session from the screens ([#26](https://github.com/ayeshLK/vehicle-logbook/issues/26)) ([68cfbbf](https://github.com/ayeshLK/vehicle-logbook/commit/68cfbbf304fec3001b7d351e72bc20bc3bc4cef4))
+* edit a saved service visit and its readings from the Service screen ([#22](https://github.com/ayeshLK/vehicle-logbook/issues/22)) ([002ae09](https://github.com/ayeshLK/vehicle-logbook/commit/002ae09b7eb112bd302bb1df63c44690c6500fd0))
+
+
+### Documentation
+
+* explain upgrading in the README ([#28](https://github.com/ayeshLK/vehicle-logbook/issues/28)) ([1d55bfd](https://github.com/ayeshLK/vehicle-logbook/commit/1d55bfd847787e96f6cfd7453378797f92fb706d))
+
 ## [0.3.0](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.2.0...vehicle-logbook-v0.3.0) (2026-12-10)
 
 
