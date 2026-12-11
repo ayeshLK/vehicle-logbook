@@ -91,7 +91,7 @@ export function Charges({ vehicle, focusId, onNew, onEdit }: { vehicle: Vehicle;
                     <th>When</th>
                     <th>Where</th>
                     <th>Type</th>
-                    <th className="num">Charger</th>
+                    <th className="num">Supplied</th>
                     <th className="num">Battery</th>
                     <th className="num">Cost</th>
                     <th className="num">Odometer</th>

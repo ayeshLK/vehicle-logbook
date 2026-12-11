@@ -39,7 +39,7 @@ Sold or retired vehicles stay under their own heading with their history intact.
 | When | What | Screen |
 | --- | --- | --- |
 | About once a week | Odometer, and if you like the battery level and 12V battery voltage | **Weekly check** |
-| Every charge | Duration, energy from the charger, energy into the battery, odometer | **Log a charge** |
+| Every charge | Duration, energy supplied, energy into the battery, odometer | **Log a charge** |
 | After a garage visit | The visit, what was done, the garage's readings and documents | **Service** > **Record a service** |
 
 Only the odometer is required in a weekly check; everything else is optional, and a voltage reading is more useful when you say
@@ -47,8 +47,8 @@ whether the car was at rest.
 
 ### Log a charge
 
-Required: when it started, the duration, the odometer, **Home or public**, **AC or DC**, the energy **from the charger** (what
-your charging app shows, which gives the cost), and the **battery level before and after** (the percentages the car shows).
+Required: when it started, the duration, the odometer, **Home or public**, **AC or DC**, the **energy supplied** (the kWh the
+charger says it supplied, like litres at a petrol pump; it is what you pay for, and slightly more than reaches the battery, because some is lost as heat), and the **battery level before and after** (the percentages the car shows).
 
 Most cars show only a percentage and no energy, so the energy that reached the battery is **worked out** from the two levels and
 the battery's rated capacity (for example 32% to 85% of a 60.5 kWh battery is about 32 kWh) and marked "from battery level" (shown

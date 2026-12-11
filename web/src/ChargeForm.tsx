@@ -197,7 +197,7 @@ export function ChargeForm({ vehicle, existing, onDone, onHistory }: { vehicle: 
         <div className="banner banner-success" role="status">
           <SuccessMark />
           <p>
-            <strong>{formatKwh(saved.chargerEnergyWh)}</strong> from the charger (
+            <strong>{formatKwh(saved.chargerEnergyWh)}</strong> supplied by the charger (
             {saved.batteryEnergyBasis === "from_battery_level"
               ? `about ${formatKwh(saved.batteryEnergyWh)} into the battery, from the battery levels`
               : `${formatKwh(saved.batteryEnergyWh)} into the battery`}
@@ -224,7 +224,7 @@ export function ChargeForm({ vehicle, existing, onDone, onHistory }: { vehicle: 
         <div className="banner banner-success" role="status">
           <SuccessMark />
           <p>
-            <strong>{formatKwh(saved.chargerEnergyWh)}</strong> from the charger (
+            <strong>{formatKwh(saved.chargerEnergyWh)}</strong> supplied by the charger (
             {saved.batteryEnergyBasis === "from_battery_level"
               ? `about ${formatKwh(saved.batteryEnergyWh)} into the battery, from the battery levels`
               : `${formatKwh(saved.batteryEnergyWh)} into the battery`}
@@ -254,7 +254,7 @@ export function ChargeForm({ vehicle, existing, onDone, onHistory }: { vehicle: 
         <p className="muted">Change what is wrong and save. Only what you change is saved.</p>
       ) : (
         <p className="muted">
-          The charger's figure gives your cost; the battery level before and after tells how much of it reached the battery.
+          The energy the charger supplied gives your cost; the battery level before and after tells how much of it reached the battery.
           {latest ? ` Last odometer reading: ${formatDistance(latest.value, vehicle.distanceUnit)}.` : ""} <a href="#/charges">See all charges</a>.
         </p>
       )}
@@ -266,7 +266,7 @@ export function ChargeForm({ vehicle, existing, onDone, onHistory }: { vehicle: 
       <div className="grid">
         <Input label="Started" type="datetime-local" value={values.startedAt} onChange={set("startedAt")} required error={issueFor(issues, "startedAt")} />
         <Input label="Duration" suffix="min" value={values.durationMinutes} onChange={set("durationMinutes")} type="number" inputMode="numeric" min="1" required error={issueFor(issues, "durationMinutes")} hint={hints.power} />
-        <Input label="From the charger" suffix="kWh" value={values.chargerEnergyKwh} onChange={set("chargerEnergyKwh")} type="number" step="0.01" inputMode="decimal" min="0" required error={issueFor(issues, "chargerEnergyKwh")} hint="As your charging app shows it." />
+        <Input label="Energy supplied" suffix="kWh" value={values.chargerEnergyKwh} onChange={set("chargerEnergyKwh")} type="number" step="0.01" inputMode="decimal" min="0" required error={issueFor(issues, "chargerEnergyKwh")} hint="The kWh the charger says it supplied, like litres at a petrol pump: on its screen or in its app. This is the energy you pay for. Some is lost as heat, so slightly less reaches the battery." />
         <Input label="Battery level before" suffix="%" value={values.startSocPercent} onChange={set("startSocPercent")} type="number" inputMode="numeric" min="0" max="100" required={levelsRequired} error={issueFor(issues, "startSocPercent")} hint="As the car shows it before you plug in." />
         <Input label="Battery level after" suffix="%" value={values.endSocPercent} onChange={set("endSocPercent")} type="number" inputMode="numeric" min="0" max="100" required={levelsRequired} error={issueFor(issues, "endSocPercent")} hint={hints.noCapacity ? undefined : (hints.worked ?? "When the charge finished.")} />
         {hints.noCapacity ? <p className="note note-error" role="alert">This vehicle has no rated battery capacity, so the energy that reached the battery cannot be worked out. <a href="#/vehicle-edit">Add the capacity</a>, or enter the energy into the battery under the extra details.</p> : null}
