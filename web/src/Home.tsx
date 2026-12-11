@@ -270,7 +270,7 @@ export function Home({ vehicle, onNavigate }: { vehicle: Vehicle; onNavigate: (r
                   <th>When</th>
                   <th>Where</th>
                   <th>Type</th>
-                  <th className="num">Charger</th>
+                  <th className="num">Supplied</th>
                   <th className="num">Battery</th>
                   <th className="num">Cost</th>
                   <th className="num">Odometer</th>
