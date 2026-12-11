@@ -67,7 +67,25 @@ The folder holds only the compose file and, later, a `.env` file for settings su
 Docker volumes and survive upgrades and `docker compose down`. Never run `docker compose down -v`, which deletes them. Take backups as
 described in the guide, and copy them off this computer. Don't edit the compose file: put settings in `.env`.
 
-For the name on other devices, the certificate, a password, agents, backups and upgrades, see [Running with Docker](docs/docker.md).
+For the name on other devices, the certificate, a password, agents and backups, see [Running with Docker](docs/docker.md).
+
+## Upgrading
+
+Already running the logbook? Your records stay where they are, and **the database upgrades itself** the first time the new version starts:
+there is nothing to migrate by hand. But **running `docker compose up -d` again does not upgrade you**, because the compose file you
+downloaded names one exact release. To move to a newer one, from the folder that holds the compose file:
+
+```
+docker compose exec logbook logbook backup
+curl -fsSLO https://github.com/ayeshLK/vehicle-logbook/releases/latest/download/docker-compose.yml
+docker compose pull
+docker compose up -d
+```
+
+That takes a verified backup first, downloads the new compose file (it names the new release), fetches the new image and replaces the
+containers. Your records, documents and the certificate you trusted are in Docker volumes, so they carry over and you don't trust the
+certificate again. Anything you have to change for a particular release (a new setting, say) is in that release's notes, so read them
+before upgrading. If an upgrade fails, restore the backup you just took ([Export, import and backups](docs/portability.md)).
 
 ## Security: it is for your own computer
 
