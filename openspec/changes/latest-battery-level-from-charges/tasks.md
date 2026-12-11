@@ -10,6 +10,6 @@
 
 ## 3. Verify and document
 
-- [ ] 3.1 Check in a real browser on the sample data: log a charge with a level after newer than the last check and see the tile and its "as of" change; edit the charge's level and see the tile follow; a weekly check newer than the charge wins
-- [ ] 3.2 Update the usage guide's description of the Battery tile (where the level comes from, and that the time shown is when the newest check or charge ended)
-- [ ] 3.3 Run the full test suite, both type checks, both builds, the licence check and `openspec validate latest-battery-level-from-charges --strict`, and verify all pass
+- [x] 3.1 Check in a real browser on the sample data: log a charge with a level after newer than the last check and see the tile and its "as of" change; edit the charge's level and see the tile follow; a weekly check newer than the charge wins
+- [x] 3.2 Update the usage guide's description of the Battery tile (where the level comes from, and that the time shown is when the newest check or charge ended)
+- [x] 3.3 Run the full test suite, both type checks, both builds, the licence check and `openspec validate latest-battery-level-from-charges --strict`, and verify all pass
