@@ -1,7 +1,7 @@
 ## 1. Core
 
-- [ ] 1.1 Add the pure `latestBatteryLevel(readings, sessions)` in the core (a reading's level at its time, a charge's end level at start plus duration, newest wins, a tie goes to the reading, nothing when no level exists) with unit tests for each scenario, including a charge with no levels and a charge edited to a new level
-- [ ] 1.2 Add `app.odometer.latestBatteryLevel(vehicleId)` and test it against a real database: a charge newer than a check, a check newer than a charge, no levels, and the analytics output being identical with and without the charge's levels read this way
+- [x] 1.1 Add the pure `latestBatteryLevel(readings, sessions)` in the core (a reading's level at its time, a charge's end level at start plus duration, newest wins, a tie goes to the reading, nothing when no level exists) with unit tests for each scenario, including a charge with no levels and a charge edited to a new level
+- [x] 1.2 Add `app.odometer.latestBatteryLevel(vehicleId)` and test it against a real database: a charge newer than a check, a check newer than a charge, no levels, and the analytics output being identical with and without the charge's levels read this way
 
 ## 2. Interfaces
 

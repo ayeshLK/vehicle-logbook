@@ -54,6 +54,8 @@ export { DISTANCE_UNITS, distanceLabel, efficiencyLabel } from "./units.js";
 export type { DistanceUnit } from "./units.js";
 export { assertAcceptsRecordDated, datePart } from "./vehicle-rules.js";
 export { checkReading } from "./odometer-checks.js";
+export { chargeEndedAt, latestBatteryLevel } from "./battery-level.js";
+export type { BatteryLevel } from "./battery-level.js";
 export {
   createOdometerService,
   removeOriginReading,
