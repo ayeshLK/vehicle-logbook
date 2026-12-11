@@ -229,7 +229,9 @@ export interface MetricHistory {
 
 export interface LatestSoc {
   percent: number;
+  /** When the level applies: a reading's time, or when the charge ended. */
   recordedAt: string;
+  source: "reading" | "charging_session";
 }
 
 export interface DashboardCard {

@@ -5,8 +5,8 @@
 
 ## 2. Interfaces
 
-- [ ] 2.1 Use it in the Home route and the vehicle cards in place of the web adapter's own `latestSoc`, keeping the fields the screens read and adding the source; extend the web tests for both routes
-- [ ] 2.2 Add `latestBatteryLevel` to the result of `list_odometer_readings` and test it, including that an agent and the screen agree
+- [x] 2.1 Use it in the Home route and the vehicle cards in place of the web adapter's own `latestSoc`, keeping the fields the screens read and adding the source; extend the web tests for both routes
+- [x] 2.2 Add `latestBatteryLevel` to the result of `list_odometer_readings` and test it, including that an agent and the screen agree
 
 ## 3. Verify and document
 

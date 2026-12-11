@@ -772,3 +772,29 @@ describe("health over HTTP", () => {
     expect(response).toEqual({ status: 200, json: { status: "ok" } });
   });
 });
+
+describe("the battery level shown after a charge", () => {
+  const charge = {
+    startedAt: "2026-03-02T18:00:00Z", durationMinutes: 90, chargerEnergyKwh: 45, odometer: 1100, category: "home", chargingType: "AC",
+    startSocPercent: 30, endSocPercent: 80,
+  };
+
+  it("shows a charge's level on Home and the cards when it ended after the last check, and follows an edit", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app, { ratedCapacityKwh: 60.5 });
+    await call(web, "POST", `/api/vehicles/${vehicle.id}/weekly-check`, { recordedAt: "2026-03-01T08:00:00Z", odometer: 1000, socPercent: 56 });
+    const home = async () => (await call(web, "GET", `/api/vehicles/${vehicle.id}/home`)).json!["latestSoc"];
+    const card = async () => ((await call(web, "GET", "/api/dashboard")).json as unknown as Array<Record<string, any>>)[0]!["latestSoc"];
+    expect(await home()).toMatchObject({ percent: 56, source: "reading" });
+
+    const created = (await call(web, "POST", `/api/vehicles/${vehicle.id}/charging-sessions`, charge)).json!["value"];
+    expect(await home()).toEqual({ percent: 80, recordedAt: "2026-03-02T19:30:00.000Z", source: "charging_session" });
+    expect(await card()).toMatchObject({ percent: 80, source: "charging_session" });
+
+    await call(web, "PATCH", `/api/charging-sessions/${created.id}`, { endSocPercent: 75 });
+    expect(await home()).toMatchObject({ percent: 75 });
+
+    await call(web, "POST", `/api/vehicles/${vehicle.id}/weekly-check`, { recordedAt: "2026-03-03T08:00:00Z", odometer: 1150, socPercent: 71 });
+    expect(await home()).toMatchObject({ percent: 71, source: "reading" });
+  });
+});

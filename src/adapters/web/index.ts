@@ -53,13 +53,10 @@ function writeResponse<T>(c: Context, result: WriteResult<T>) {
   return c.json(result, 409);
 }
 
-/** The most recent reading that carries a battery level, however old: the odometer history is oldest first. */
-function latestSoc(history: Array<{ recordedAt: string; socPercent: number | null }>) {
-  for (let i = history.length - 1; i >= 0; i--) {
-    const reading = history[i]!;
-    if (reading.socPercent !== null) return { percent: reading.socPercent, recordedAt: reading.recordedAt };
-  }
-  return null;
+/** The battery level the screens show, from the core's latest known level: the newest of a reading and the end of a charge. */
+async function shownBatteryLevel(app: App, vehicleId: string) {
+  const level = await app.odometer.latestBatteryLevel(vehicleId);
+  return level ? { percent: level.percent, recordedAt: level.at, source: level.source } : null;
 }
 
 /** The HTTP routes, mounted under /api. */
@@ -124,7 +121,7 @@ export function createWebApp(app: App): Hono {
       vehicle,
       due,
       latestReading: last(history),
-      latestSoc: latestSoc(history),
+      latestSoc: await shownBatteryLevel(app, id),
       recentSessions: sessions.slice(0, 5),
       snapshot: {
         latestEfficiency: last(efficiency.windows),
@@ -150,7 +147,7 @@ export function createWebApp(app: App): Hono {
       cards.push({
         vehicle,
         latestReading: last(history),
-        latestSoc: latestSoc(history),
+        latestSoc: await shownBatteryLevel(app, vehicle.id),
         dueBadge: due.badge,
         nextDue: due.items[0] ?? null,
         lastCharge: sessions[0] ?? null,

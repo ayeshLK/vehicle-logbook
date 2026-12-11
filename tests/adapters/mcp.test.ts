@@ -407,6 +407,16 @@ describe("query tools", () => {
     const readings = await tool("list_odometer_readings", { limit: 3 });
     expect(readings.data).toMatchObject({ returned: 3, more: true });
     expect(readings.data["readings"][0]).toMatchObject({ id: expect.any(String), origin: expect.any(String) });
+    expect(readings.data).toHaveProperty("latestBatteryLevel");
+  });
+
+  it("returns the newest battery level, from the end of a charge when that is newer than the last check", async () => {
+    const { tool, app } = await setup("write");
+    await registerVehicle(app, { ratedCapacityKwh: 60.5 });
+    await tool("record_weekly_check", { recordedAt: "2026-03-01T08:00:00Z", odometer: 1000, socPercent: 56 });
+    expect((await tool("list_odometer_readings")).data["latestBatteryLevel"]).toMatchObject({ percent: 56, source: "reading" });
+    await tool("record_charging_session", charge({ startedAt: "2026-03-02T18:00:00Z", odometer: 1100, startSocPercent: 30, endSocPercent: 80, durationMinutes: 90 }));
+    expect((await tool("list_odometer_readings")).data["latestBatteryLevel"]).toEqual({ percent: 80, at: "2026-03-02T19:30:00.000Z", source: "charging_session" });
   });
 
   it("returns a metric's trend with unit, limits and sources", async () => {
