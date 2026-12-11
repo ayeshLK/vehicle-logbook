@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.1](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.4.0...vehicle-logbook-v0.4.1) (2026-12-11)
+
+
+### Bug fixes
+
+* call the charge energy field 'Energy supplied' and explain it ([#30](https://github.com/ayeshLK/vehicle-logbook/issues/30)) ([af0bb50](https://github.com/ayeshLK/vehicle-logbook/commit/af0bb50439f63f29e5d324fde411e82251e43844))
+* show the latest battery level after a charge on Home ([#32](https://github.com/ayeshLK/vehicle-logbook/issues/32)) ([c2f8b4f](https://github.com/ayeshLK/vehicle-logbook/commit/c2f8b4f72b81398fcd1e51520c6e5cb8d821f10f))
+
+
+### Documentation
+
+* add AGENTS.md for coding agents ([#29](https://github.com/ayeshLK/vehicle-logbook/issues/29)) ([f03534b](https://github.com/ayeshLK/vehicle-logbook/commit/f03534bc8192f3e0d2c5606949befb1add4f5973))
+
 ## [0.4.0](https://github.com/ayeshLK/vehicle-logbook/compare/vehicle-logbook-v0.3.0...vehicle-logbook-v0.4.0) (2026-12-11)
 
 
