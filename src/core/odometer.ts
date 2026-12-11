@@ -13,6 +13,7 @@
 // limitations under the License.
 
 import { z } from "zod";
+import { latestBatteryLevel, type BatteryLevel } from "./battery-level.js";
 import { NotFoundError, OriginOwnedError, validationErrorFrom } from "./errors.js";
 import { checkReading } from "./odometer-checks.js";
 import type { OdometerReading, ReadingOrigin, Repositories, UnitOfWork, Vehicle } from "./ports.js";
@@ -273,6 +274,14 @@ export function createOdometerService(deps: OdometerServiceDeps) {
       return deps.uow.run(async (repos) => {
         await requireVehicle(repos, vehicleId);
         return repos.odometer.listByVehicle(vehicleId);
+      });
+    },
+
+    /** The newest battery level the vehicle is known to have: from a reading, or from the end of a charge. */
+    async latestBatteryLevel(vehicleId: string): Promise<BatteryLevel | null> {
+      return deps.uow.run(async (repos) => {
+        await requireVehicle(repos, vehicleId);
+        return latestBatteryLevel(await repos.odometer.listByVehicle(vehicleId), await repos.chargingSessions.list(vehicleId));
       });
     },
 

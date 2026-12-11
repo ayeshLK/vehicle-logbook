@@ -108,7 +108,7 @@ and fix it**, or **save anyway** if it is right. A saved-anyway record is marked
 
 ## The screens
 
-- **Home**: odometer, battery level, what is due, efficiency, battery health estimate, recent charges. *What's due* shows each
+- **Home**: odometer, battery level (the newest of your last weekly check or other reading and the level at the end of your last charge, so a charge you just logged shows its level after charging; the "as of" time says which), what is due, efficiency, battery health estimate, recent charges. *What's due* shows each
   item's status (overdue, due soon, upcoming), how far it is, whether the distance or the date decided it, and, labelled as an
   estimate, roughly when you will reach it at your recent pace.
 - **Weekly check / Log a charge / Service**: described above. **Service** also lists every visit with its readings and documents, and lets you edit one.

@@ -124,7 +124,7 @@ export function registerQueryTools(server: McpServer, ctx: ToolContext): void {
     "list_odometer_readings",
     {
       title: "List odometer readings",
-      description: "Odometer readings, newest first, each with where it came from (a weekly check, a charge, a service). The ids are what correct_odometer_reading and delete_odometer_reading take. Paged.",
+      description: "Odometer readings, newest first, each with where it came from (a weekly check, a charge, a service). Also returns latestBatteryLevel: the newest known battery level, from a reading or the end of a charge, with when it applies and its source. The ids are what correct_odometer_reading and delete_odometer_reading take. Paged.",
       inputSchema: { vehicle: vehicleArg, limit: limitArg, cursor: cursorArg },
       annotations: READ,
     },
@@ -133,7 +133,15 @@ export function registerQueryTools(server: McpServer, ctx: ToolContext): void {
         const v = await resolveVehicle(app, a.vehicle);
         const readings = [...(await app.odometer.history(v.id))].reverse();
         const { items, ...paging } = page(readings, a.limit, a.cursor);
-        return ok({ vehicle: v.name, distanceUnit: v.distanceUnit, ...paging, readings: items.map((r) => ({ id: r.id, recordedAt: r.recordedAt, value: r.value, socPercent: r.socPercent, origin: r.origin })) });
+        const level = await app.odometer.latestBatteryLevel(v.id);
+        return ok({
+          vehicle: v.name,
+          distanceUnit: v.distanceUnit,
+          // The newest known battery level: from a reading, or from the end of a charge (source says which), whichever is newer.
+          latestBatteryLevel: level ? { percent: level.percent, at: level.at, source: level.source } : null,
+          ...paging,
+          readings: items.map((r) => ({ id: r.id, recordedAt: r.recordedAt, value: r.value, socPercent: r.socPercent, origin: r.origin })),
+        });
       }),
   );
 
