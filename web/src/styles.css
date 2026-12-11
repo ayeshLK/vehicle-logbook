@@ -318,6 +318,8 @@ main {
 
 .stack {
   display: grid;
+  /* A single column that may shrink below its content, so a wide table scrolls inside its own box instead of widening the page. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 1rem;
 }
 
@@ -649,6 +651,7 @@ main {
 /* ---- tables and pills ---- */
 
 .table-wrap {
+  position: relative; /* keeps screen-reader-only text inside the scrolling box */
   overflow-x: auto;
   margin: 0 -0.4rem;
 }
@@ -1689,6 +1692,24 @@ tr.selected-row td {
 .history-item.focused {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* The charge just edited, in the Charges list. */
+tbody tr.focused td {
+  background: var(--accent-soft);
+}
+
+/* Text for screen readers only, such as the heading of a column that holds only buttons. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* ---- comparison and context filter ---- */

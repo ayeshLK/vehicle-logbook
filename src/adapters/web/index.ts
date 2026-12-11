@@ -226,6 +226,20 @@ export function createWebApp(app: App): Hono {
     ),
   );
 
+  api.get("/charging-sessions/:id", async (c) => c.json(await app.charging.get(c.req.param("id"))));
+
+  /**
+   * Saves an edit made from the screens: only the values sent change. Answers like logging a charge does: 200 stored, 409 with
+   * the warnings (nothing changed; repeat with ?confirm=true to accept them), 422 with the field messages, 404 for an unknown
+   * charge. A number for the battery energy makes it measured; null works it out again from the battery levels.
+   */
+  api.patch("/charging-sessions/:id", async (c) => {
+    const result = await app.charging.update(c.req.param("id"), (await jsonBody(c)) as never, {
+      confirm: c.req.query("confirm") === "true",
+    });
+    return result.status === "stored" ? c.json(result, 200) : c.json(result, 409);
+  });
+
   api.get("/charging-sources/suggest", async (c) => c.json(await app.charging.sources.suggest(c.req.query("q") ?? "")));
 
 

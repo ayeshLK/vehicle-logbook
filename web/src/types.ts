@@ -77,6 +77,7 @@ export interface Reading {
 
 export interface ChargingSession {
   id: string;
+  vehicleId: string;
   startedAt: string;
   durationMinutes: number;
   chargerEnergyWh: number;
@@ -91,6 +92,8 @@ export interface ChargingSession {
   currency: string | null;
   startSocPercent: number | null;
   endSocPercent: number | null;
+  peakPowerW: number | null;
+  temperatureC: number | null;
 }
 
 export interface EfficiencyWindow {

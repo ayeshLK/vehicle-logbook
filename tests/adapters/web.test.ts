@@ -647,6 +647,124 @@ describe("charges from battery levels over HTTP", () => {
   });
 });
 
+describe("editing a charge over HTTP", () => {
+  const measured = {
+    startedAt: "2026-03-02T18:00:00Z", durationMinutes: 45, chargerEnergyKwh: 38.5, batteryEnergyKwh: 37.9, odometer: 12430,
+    category: "public", chargingType: "DC", sourceName: "Network X", cost: { amount: 4200, currency: "LKR" },
+  };
+  // A car that shows only the battery percentage: its battery energy is worked out from the levels (60.5 kWh x the change).
+  const levelsOnly = {
+    startedAt: "2026-03-02T18:00:00Z", durationMinutes: 90, chargerEnergyKwh: 45, odometer: 12430, category: "home", chargingType: "AC",
+    startSocPercent: 30, endSocPercent: 80,
+  };
+  const log = async (web: Hono, vehicleId: string, body: object) => (await call(web, "POST", `/api/vehicles/${vehicleId}/charging-sessions`, body)).json!["value"];
+
+  it("fetches one charge, and answers an unknown one with a 404", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app);
+    const created = await log(web, vehicle.id, measured);
+
+    const fetched = await call(web, "GET", `/api/charging-sessions/${created.id}`);
+    expect(fetched.status).toBe(200);
+    expect(fetched.json).toMatchObject({ id: created.id, vehicleId: vehicle.id, odometer: 12430, costMinor: 420000, chargingType: "DC", sourceName: "Network X" });
+    expect((await call(web, "GET", "/api/charging-sessions/no-such-charge")).status).toBe(404);
+  });
+
+  it("saves an edit with a 200 and leaves every other value as it was", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app);
+    const created = await log(web, vehicle.id, measured);
+
+    const edited = await call(web, "PATCH", `/api/charging-sessions/${created.id}`, { cost: { amount: 5000, currency: "LKR" } });
+
+    expect(edited.status).toBe(200);
+    expect(edited.json).toMatchObject({ status: "stored", value: { id: created.id, costMinor: 500000 } });
+    const after = (await call(web, "GET", `/api/charging-sessions/${created.id}`)).json!;
+    expect(after).toMatchObject({ costMinor: 500000, odometer: 12430, chargerEnergyWh: 38500, batteryEnergyWh: 37900, batteryEnergyBasis: "measured", sourceName: "Network X" });
+    expect((await call(web, "GET", `/api/vehicles/${vehicle.id}/charging-sessions`)).json).toHaveLength(1);
+  });
+
+  it("clears an optional value with null", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app);
+    const created = await log(web, vehicle.id, measured);
+
+    const edited = await call(web, "PATCH", `/api/charging-sessions/${created.id}`, { cost: null, sourceName: null });
+
+    expect(edited.status).toBe(200);
+    expect(edited.json!["value"]).toMatchObject({ costMinor: null, currency: null, sourceName: null });
+  });
+
+  it("holds a doubtful edit for confirmation with a 409 and changes nothing, then saves it with ?confirm=true", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app);
+    stored(await app.odometer.record(vehicle.id, { recordedAt: "2026-03-01T08:00:00Z", value: 12000 }));
+    const created = await log(web, vehicle.id, measured);
+
+    const held = await call(web, "PATCH", `/api/charging-sessions/${created.id}`, { odometer: 9000, durationMinutes: 50 });
+    expect(held).toMatchObject({ status: 409, json: { status: "needs_confirmation" } });
+    expect(held.json!["warnings"].map((w: { code: string }) => w.code)).toEqual(["odometer_lower_than_previous"]);
+    const untouched = (await call(web, "GET", `/api/charging-sessions/${created.id}`)).json!;
+    expect(untouched).toMatchObject({ odometer: 12430, durationMinutes: 45 });
+
+    const saved = await call(web, "PATCH", `/api/charging-sessions/${created.id}?confirm=true`, { odometer: 9000, durationMinutes: 50 });
+    expect(saved.status).toBe(200);
+    expect(saved.json).toMatchObject({ status: "stored", value: { odometer: 9000, durationMinutes: 50 } });
+  });
+
+  it("names the invalid fields in a 422, changes nothing, and answers an unknown charge with a 404", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app);
+    const created = await log(web, vehicle.id, measured);
+
+    const invalid = await call(web, "PATCH", `/api/charging-sessions/${created.id}`, { startSocPercent: 20, endSocPercent: 150 });
+    expect(invalid.status).toBe(422);
+    expect(invalid.json!["issues"].map((i: { field: string }) => i.field)).toContain("endSocPercent");
+    expect((await call(web, "GET", `/api/charging-sessions/${created.id}`)).json).toMatchObject({ startSocPercent: null, endSocPercent: null });
+
+    expect((await call(web, "PATCH", "/api/charging-sessions/no-such-charge", { durationMinutes: 10 })).status).toBe(404);
+  });
+
+  it("keeps a worked-out charge worked out when another value is edited", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app, { ratedCapacityKwh: 60.5 });
+    const created = await log(web, vehicle.id, levelsOnly);
+    expect(created).toMatchObject({ batteryEnergyBasis: "from_battery_level", batteryEnergyWh: 30250 });
+
+    const edited = await call(web, "PATCH", `/api/charging-sessions/${created.id}`, { cost: { amount: 900, currency: "LKR" }, odometer: 12440 });
+
+    expect(edited.json!["value"]).toMatchObject({ batteryEnergyBasis: "from_battery_level", batteryEnergyWh: 30250, costMinor: 90000, odometer: 12440 });
+  });
+
+  it("works the energy out again when an end level changes, and records a typed energy as measured", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app, { ratedCapacityKwh: 60.5 });
+    const created = await log(web, vehicle.id, levelsOnly);
+
+    const levelChanged = await call(web, "PATCH", `/api/charging-sessions/${created.id}`, { endSocPercent: 90 });
+    expect(levelChanged.json!["value"]).toMatchObject({ batteryEnergyBasis: "from_battery_level", batteryEnergyWh: 36300 });
+
+    const typed = await call(web, "PATCH", `/api/charging-sessions/${created.id}`, { batteryEnergyKwh: 29.5 });
+    expect(typed.json!["value"]).toMatchObject({ batteryEnergyBasis: "measured", batteryEnergyWh: 29500 });
+  });
+
+  it("works a measured energy out from the levels when it is cleared with null, or says what is missing", async () => {
+    const { app, web } = await setup();
+    const vehicle = await registerVehicle(app, { ratedCapacityKwh: 60.5 });
+    const withLevels = await log(web, vehicle.id, { ...levelsOnly, batteryEnergyKwh: 29.5 });
+    expect(withLevels).toMatchObject({ batteryEnergyBasis: "measured" });
+
+    const cleared = await call(web, "PATCH", `/api/charging-sessions/${withLevels.id}`, { batteryEnergyKwh: null });
+    expect(cleared.json!["value"]).toMatchObject({ batteryEnergyBasis: "from_battery_level", batteryEnergyWh: 30250 });
+
+    const noLevels = await log(web, vehicle.id, { ...measured, startedAt: "2026-03-05T18:00:00Z", odometer: 12800 });
+    const refused = await call(web, "PATCH", `/api/charging-sessions/${noLevels.id}`, { batteryEnergyKwh: null });
+    expect(refused.status).toBe(422);
+    expect(refused.json!["issues"].map((i: { field: string }) => i.field)).toEqual(expect.arrayContaining(["startSocPercent", "endSocPercent"]));
+    expect((await call(web, "GET", `/api/charging-sessions/${noLevels.id}`)).json).toMatchObject({ batteryEnergyBasis: "measured", batteryEnergyWh: 37900 });
+  });
+});
+
 describe("health over HTTP", () => {
   it("answers ok after reading the database, and says nothing about the data", async () => {
     const { web } = await setup();

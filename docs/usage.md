@@ -58,6 +58,25 @@ charging efficiency (both would just return the rated capacity); the app says so
 instead (see below). The vehicle needs its rated battery capacity set for this to work: add it under **Vehicle details** on the home screen (the charge form links there if it is missing). Under **Add battery level, cost and other details** you can give the source ("Home wallbox", a network name),
 the cost and the peak power. Type a source name you used before and it is suggested.
 
+### See and edit your charges
+
+**Home** shows only the last five charges. To see them all, choose **See all charges** on that tile (or on the **Log a charge** screen). The
+**Charges** screen lists every charge of the selected vehicle, newest first, 25 at a time; choose **Show more** for the rest.
+
+To correct one, choose **Edit** on it. The same form opens, filled with what was saved, with every detail open. Change what is wrong, then
+choose **Save changes**; **Cancel** leaves the charge as it was. Coming back to the list, the charge you edited is highlighted.
+
+- **Only what you change is saved.** If you press **Save changes** with nothing changed, you are told there is nothing to save. Clearing an
+  optional box (cost, peak power, temperature, a battery level, the place) clears that value.
+- **The same checks as logging apply.** If something looks off (for example an odometer lower than an earlier reading), nothing is saved yet and
+  you can go back and fix it or save anyway. A message about a value appears beside that value.
+- **Energy into the battery.** If your car shows only a percentage, that box starts empty and the energy stays *worked out from the battery
+  levels*; change a level and it is worked out again. Type an energy only if your car shows one: it is then recorded as measured. If you empty
+  a measured energy, it is worked out from the levels instead (which need to be filled in).
+- **Everything that depends on the charge follows:** the odometer history, charging efficiency and the battery capacity estimate.
+
+Deleting a charge is not available from the screens yet.
+
 ### Record a service
 
 Date, odometer, service station and at least one thing that was done. Tap the work types that apply (service, wheel
@@ -93,6 +112,7 @@ and fix it**, or **save anyway** if it is right. A saved-anyway record is marked
   item's status (overdue, due soon, upcoming), how far it is, whether the distance or the date decided it, and, labelled as an
   estimate, roughly when you will reach it at your recent pace.
 - **Weekly check / Log a charge / Service**: described above. **Service** also lists every visit with its readings and documents, and lets you edit one.
+- **Charges**: every charge, newest first, with **Edit** on each. Reached from **See all charges** on Home.
 - **Trends**: one chart per measurement. See *Reading the charts* below.
 - **Insights**: efficiency, battery capacity, charging efficiency and power, cell voltage spread, costs and a month-by-month table.
 - **Data**: export, import, backups, the integrity check. **Agent**: access for an AI agent. **Settings**: the thresholds.

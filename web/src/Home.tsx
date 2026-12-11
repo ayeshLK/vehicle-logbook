@@ -256,6 +256,9 @@ export function Home({ vehicle, onNavigate }: { vehicle: Vehicle; onNavigate: (r
         <header>
           <span className="card-icon"><PlugIcon /></span>
           <h2>Recent charges</h2>
+          <button type="button" className="link small" style={{ marginLeft: "auto" }} onClick={() => onNavigate("charges")}>
+            See all charges
+          </button>
         </header>
         {recentSessions.length === 0 ? (
           <p className="muted">No charges yet.</p>
