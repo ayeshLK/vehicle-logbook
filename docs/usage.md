@@ -172,7 +172,10 @@ computer now and then.** You can download a full export or spreadsheets at any t
 
 ## If something looks wrong
 
-- **"Could not reach the server"**: the app is not running. Start it again with `npm start`.
+- **"The request did not get through"**: the browser got no answer, which is not the same as the app being down (a healthy container can still
+  show it after the computer has slept for days, or after the logbook was restarted or upgraded while the page was open). Reload the page and try
+  again. If it keeps failing, restart the logbook (`docker compose restart`; your records are in volumes and are not touched). Before restarting, note
+  the browser's error code (the Network tab) and run `docker compose logs --tail 100 caddy logbook`, so the cause can be found.
 - **A warning you did not expect**: read what it says; it names the earlier record it is comparing with.
 - **A chart or tile says there is not enough data**: it says what is missing (for example a battery level, or at least 4 readings).
 - **A document will not attach**: PDF, JPEG, PNG and HEIC up to 20 MB are accepted.
