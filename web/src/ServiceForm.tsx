@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { get, write } from "./api";
+import { REQUEST_FAILED, get, write } from "./api";
 import { formatDate, formatDistance, formatMoney, numberOrUndefined } from "./format";
 import type { FieldIssue, ServiceRecord, ServiceSuggestions, Vehicle, Warning } from "./types";
 import { Card, Input, OtherIssues, Segmented, SuccessMark, Textarea, WarningsPanel, issueFor } from "./ui";
@@ -76,7 +76,7 @@ async function uploadFile(recordId: string, file: File): Promise<string | null> 
     const data = (await response.json().catch(() => null)) as { issues?: FieldIssue[]; message?: string } | null;
     return data?.issues?.[0]?.message ?? data?.message ?? `The server answered ${response.status}.`;
   } catch {
-    return "Could not reach the server.";
+    return REQUEST_FAILED;
   }
 }
 

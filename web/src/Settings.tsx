@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import { useEffect, useState } from "react";
-import { get, write } from "./api";
+import { REQUEST_FAILED, get, write } from "./api";
 import type { FieldIssue } from "./types";
 import { Card, Input } from "./ui";
 
@@ -107,7 +107,7 @@ function SignOutEverywhere() {
       const body = (await response.json().catch(() => null)) as { message?: string } | null;
       setError(body?.message ?? "Something went wrong.");
     } catch {
-      setError("Could not reach the server.");
+      setError(REQUEST_FAILED);
     } finally {
       setBusy(false);
     }

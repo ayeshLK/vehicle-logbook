@@ -14,6 +14,9 @@
 
 import type { FieldIssue, Warning } from "./types";
 
+/** Shown when a request gets no answer at all. The server may well be running: a restart, a stale connection or a changed address does this too. */
+export const REQUEST_FAILED = "The request did not get through. Reload the page and try again; if it keeps failing, restart the logbook.";
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -32,7 +35,7 @@ async function send(method: string, path: string, body?: unknown): Promise<{ sta
       ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { "content-type": "application/json" } }),
     });
   } catch {
-    throw new ApiError("Could not reach the server. Is it running?", 0);
+    throw new ApiError(REQUEST_FAILED, 0);
   }
   const text = await response.text();
   let data: unknown = null;

@@ -13,7 +13,7 @@
 // limitations under the License.
 
 import { useCallback, useEffect, useState } from "react";
-import { get } from "./api";
+import { REQUEST_FAILED, get } from "./api";
 import { formatDateTime } from "./format";
 import type { Vehicle } from "./types";
 import { Card } from "./ui";
@@ -81,7 +81,7 @@ async function post<T>(path: string, body?: BodyInit | null, headers?: Record<st
     const issues = data?.["issues"] as Array<{ message: string }> | undefined;
     return { ok: false, message: issues?.[0]?.message ?? (data?.["message"] as string | undefined) ?? `The server answered ${response.status}.` };
   } catch {
-    return { ok: false, message: "Could not reach the server. Is it running?" };
+    return { ok: false, message: REQUEST_FAILED };
   }
 }
 
