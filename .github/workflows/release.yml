@@ -43,7 +43,7 @@ jobs:
       # last release. Merging it tags the release and creates the GitHub release; the image is published below.
       # A token other than the default one is optional: pull requests opened with the default token do not start the CI
       # workflow, so set the RELEASE_PLEASE_TOKEN secret (see docs/releasing.md) if you want checks to run on them.
-      - uses: googleapis/release-please-action@21a2b05a5faf3c5fea4996318c611f7d506ce848 # v5.0.1
+      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         id: release
         with:
           token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
